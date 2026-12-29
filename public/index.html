@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger Health</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/univer.bundle.css">
+<link rel="stylesheet" href="assets/app.css">
+<script>/* pick the first view before anything is drawn: a company's address opens that company, anything else the overview */
+document.documentElement.classList.add(/^#r=[\w-]+$/.test(location.hash) ? 'boot-co' : 'boot-ov');</script>
+</head>
+<body>
+
+<header class="top">
+  <a class="logo" href="./" aria-label="Ledger Health home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="16" width="6" height="13" rx="1.5"/><rect x="13" y="9" width="6" height="20" rx="1.5"/><rect x="23" y="3" width="6" height="26" rx="1.5"/></svg>
+    <span>Ledger<br>Health</span>
+  </a>
+  <label class="pick" title="Company">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 9h4a1 1 0 0 1 1 1v11M3 21h18M8 8h3M8 12h3M8 16h3"/></svg>
+    <select id="client" aria-label="Company"><option value="">No company yet</option></select>
+  </label>
+  <label class="pick" id="periodPick" title="Period">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+    <select id="period" aria-label="Period"><option value="">Full year</option></select>
+  </label>
+  <button class="jobchip" id="jobChip" hidden><span class="spin"></span><span id="jobChipText">Agent is reviewing…</span></button>
+  <div class="grow"></div>
+  <div class="menu" id="reviewsMenu">
+    <button class="btn ghost" id="reviewsBtn" aria-haspopup="true" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 2M3.05 11a9 9 0 1 1 .5 4M3 4v5h5"/></svg>
+      <span id="reviewsLabel">Ledger reviews</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <div class="dropdown wide" id="reviewsList" hidden></div>
+  </div>
+  <button class="btn xero" id="xeroBtn" title="Review a client straight from Xero"><svg class="xlogo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#13B5EA"/><path d="M7.6 7.6l8.8 8.8M16.4 7.6l-8.8 8.8" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/></svg>Review with Xero</button>
+  <button class="btn primary" id="uploadBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Upload GL</button>
+  <div class="menu" id="userMenu">
+    <button class="user" id="userBtn" aria-haspopup="true" aria-expanded="false"><span class="avatar" id="userAv">··</span><span id="userName">…</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="dropdown right" id="userList" hidden><p class="who-claude" id="userClaude"></p><button id="logoutBtn">Sign out</button></div>
+  </div>
+</header>
+
+<main>
+  <section class="overview" id="overview" hidden aria-labelledby="ovTitle">
+    <div class="ov-head">
+      <div><h1 id="ovTitle">All companies</h1><p class="fine" id="ovSub">&nbsp;</p></div>
+      <div class="ov-tools">
+        <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="ovQ" type="search" placeholder="Search companies…" aria-label="Search companies"></label>
+      </div>
+    </div>
+    <p class="ov-loading" id="ovLoading"><span class="spin"></span>Loading companies…</p>
+    <div class="card ov-list" hidden><table class="ov-table" id="ovTable"><thead id="ovHead"></thead><tbody id="ovGrid"></tbody></table></div>
+    <div class="card ov-empty" id="ovEmpty" hidden>
+      <h3>No companies reviewed yet</h3>
+      <p>Upload a general ledger or review a client straight from Xero – each company gets its own card here with its Books Health score and open findings.</p>
+      <div class="row"><button class="btn primary" id="ovUpload">Upload GL</button><button class="btn ghost" id="ovDemo">Try the demo ledger</button></div>
+    </div>
+  </section>
+  <nav class="crumb" id="crumb" hidden><button class="btn small ghost" id="backOv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>All companies</button><span id="crumbName"></span></nav>
+  <section class="waiting card" id="waiting" hidden aria-live="polite">
+    <div class="wait-art" aria-hidden="true"><div class="orbit"><i></i><i></i><i></i></div><svg viewBox="0 0 32 32"><rect x="3" y="16" width="6" height="13" rx="1.5"/><rect x="13" y="9" width="6" height="20" rx="1.5"/><rect x="23" y="3" width="6" height="26" rx="1.5"/></svg></div>
+    <div class="wait-body">
+      <h2 id="waitTitle">Agent is reviewing the ledger</h2>
+      <p class="wait-sub" id="waitSub"></p>
+      <ol class="wait-steps" id="waitSteps"></ol>
+      <p class="wait-live" id="waitLive"></p>
+      <div class="wait-acts"><span class="fine" id="waitTime"></span><a class="btn small ghost" id="waitRun" target="_blank" rel="noopener" hidden>Open the Agent run</a><button class="btn small ghost" id="waitHide">View other reviews while waiting</button></div>
+    </div>
+  </section>
+  <section class="card health" id="healthCard">
+    <div class="books">
+      <h2>Books Health</h2>
+      <div class="books-body">
+        <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" class="track"/><circle cx="60" cy="60" r="50" class="arc" id="arc"/></svg>
+          <div class="ring-n"><strong id="scoreN">–</strong><span>/ 100</span></div></div>
+        <div class="books-side">
+          <span class="badge" id="badge">No review yet</span>
+          <p class="open"><b id="openN">0</b> open findings</p>
+          <div class="sevs">
+            <ul><li><i class="d high"></i><b id="sevHigh">0</b> High</li><li><i class="d med"></i><b id="sevMed">0</b> Medium</li><li><i class="d low"></i><b id="sevLow">0</b> Low</li></ul>
+            <div class="lines"><b id="linesN">0</b><span>GL lines reviewed</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="claude-row" id="claudeRow">
+        <span id="claudeText">Agent review: not run</span>
+        <button class="btn small" id="claudeBtn" disabled>Send to Agent again</button>
+      </div>
+    </div>
+    <div class="cats">
+      <h2>Category Scores</h2>
+      <div class="tiles" id="tiles"></div>
+      <p class="fine" id="scoreNote">Agent reviews the ledger with the Ledger Review skill; scores follow the firm-wide checklist: 7 areas, each losing points for open findings (High 2, Medium 1, Low 0.25) up to its cap.</p>
+    </div>
+  </section>
+
+  <section class="card work">
+    <div class="worktop">
+      <div class="tabs" role="tablist" id="tabs">
+        <button role="tab" data-t="gl" aria-selected="true">General Ledger (GL)</button>
+        <button role="tab" data-t="ap" aria-selected="false">AP</button>
+        <button role="tab" data-t="ar" aria-selected="false">AR</button>
+        <button role="tab" data-t="findings" aria-selected="false">Review Findings</button>
+        <button role="tab" data-t="summary" aria-selected="false">Summary</button>
+      </div>
+      <span class="hlchip" id="hlChip" hidden></span>
+      <div class="tools">
+        <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="Search transactions…" aria-label="Search"></label>
+        <div class="menu"><button class="btn ghost" id="filterBtn" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>Filters<span class="count" id="filterCount" hidden></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="dropdown right filters" id="filterList" hidden>
+            <label><input type="checkbox" id="fFlagged"> Flagged lines only</label>
+            <label>Area<select id="fArea"><option value="">All areas</option></select></label>
+            <label>Severity<select id="fSev"><option value="">All</option><option>High</option><option>Medium</option><option>Low</option></select></label>
+            <label>Status<select id="fStatus"><option value="">All</option><option value="Open">Open</option><option value="Parked">Parked</option><option value="Fixed">Fixed</option><option value="Declined">Declined</option></select></label>
+            <button class="btn small" id="fClear">Clear filters</button>
+          </div></div>
+        <div class="menu"><button class="btn ghost" id="exportBtn" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>Export<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="dropdown right" id="exportList" hidden>
+            <button data-x="xlsx">Reviewed workbook (.xlsx)</button>
+            <button data-x="json">This review (.json)</button>
+          </div></div>
+      </div>
+    </div>
+    <div class="editbar" id="editBar" hidden><span id="editText"></span><button class="btn small primary" id="rerunBtn">Send edited ledger to Agent</button></div>
+    <div class="workbody">
+      <div class="sheetwrap"><div id="sheet"></div><div class="empty" id="emptyState">
+        <h3>Upload a general ledger to start</h3>
+        <p>Upload the GL / Account Transactions export in any layout – Xero, QuickBooks, Sage, FreeAgent or your own spreadsheet. Agent reads it, puts it into the Ledger Processing template, runs the review and fills in the sheets and scores here.</p>
+        <div class="row"><button class="btn primary" id="emptyUpload">Upload GL</button><button class="btn ghost" id="demoBtn">Try the demo ledger</button></div>
+      </div></div>
+      <aside class="panel" id="panel" hidden aria-live="polite"></aside>
+    </div>
+  </section>
+</main>
+
+<div class="modal" id="uploadModal" hidden role="dialog" aria-modal="true" aria-labelledby="upTitle">
+  <div class="box">
+    <header><h3 id="upTitle">Upload general ledger</h3><button class="x" data-close aria-label="Close">×</button></header>
+    <div class="drop" id="drop"><input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.pdf" multiple hidden>
+      <p><b>Drop the ledger files here</b> or <button class="link" id="pickFile">choose files</button></p>
+      <p class="fine">Any layout is fine – Agent works out the columns. Add aged receivables, aged payables or a chart of accounts as extra sheets or files for a fuller review. Up to 5.5 MB in total.</p></div>
+    <div id="upInfo" hidden>
+      <ul class="filelist" id="upFiles"></ul>
+      <div class="grid2">
+        <label>Company<input id="upClient" list="upClients" autocomplete="off" placeholder="Taken from the file if left blank"></label>
+        <label>Financial year start<input id="upStart" type="date"></label>
+        <label>Financial year end<input id="upEnd" type="date"></label>
+        <label>Period to review<select id="upPeriod"></select></label>
+      </div>
+      <datalist id="upClients"></datalist>
+      <label class="keepbox" id="upKeepBox" hidden><input type="checkbox" id="upKeep" checked><span id="upKeepText"></span></label>
+      <label class="fullw">Note for Agent (optional)<textarea id="upNote" rows="2" placeholder="e.g. Director's loan should be in credit; ignore the Amazon clearing account"></textarea></label>
+      <p class="fine" style="font-style:normal">Leave the dates blank and Agent takes the 12 months the ledger covers. The file goes to this login's own Agent scheduled task; a review usually takes 5–15 minutes.</p>
+      <p class="warn" id="upWarn" hidden></p>
+    </div>
+    <footer><button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="upRun" disabled>Send to Agent</button></footer>
+  </div>
+</div>
+
+<div class="modal" id="xeroModal" hidden role="dialog" aria-modal="true" aria-labelledby="xTitle">
+  <div class="box">
+    <header><h3 id="xTitle" class="xtitle"><svg class="xlogo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#13B5EA"/><path d="M7.6 7.6l8.8 8.8M16.4 7.6l-8.8 8.8" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/></svg>Review with Xero</h3><button class="x" data-close aria-label="Close">×</button></header>
+    <div class="xbody">
+    <div class="xclients">
+      <div class="xhead"><label for="xFind">Client</label><span class="fine" id="xListInfo"></span><button class="btn small ghost" id="xRefresh" type="button">Refresh Xero clients</button></div>
+      <input id="xFind" type="search" autocomplete="off" placeholder="Search Xero clients">
+      <select id="xClient" size="7" aria-label="Xero client"></select>
+      <p class="fine" id="xEmpty" hidden>No Xero clients yet. Press <b>Refresh Xero clients</b> – your Agent task reads the organisations connected to its Xero connector and sends the list here (a minute or two).</p>
+    </div>
+    <div class="grid2">
+      <label>Financial year start<input id="xStart" type="date"></label>
+      <label>Financial year end<input id="xEnd" type="date"></label>
+      <label>Period to review<select id="xPeriod"></select></label>
+    </div>
+    <label class="keepbox" id="xKeepBox" hidden><input type="checkbox" id="xKeep" checked><span id="xKeepText"></span></label>
+    <label class="fullw">Note for Agent (optional)<textarea id="xNote" rows="2" placeholder="e.g. Director's loan should be in credit; the Amazon clearing account is reconciled monthly"></textarea></label>
+    <p class="fine" style="font-style:normal">The dates are filled in from the client's financial year in Xero – change them for another year, and pick a quarter or month under Period to review. Agent reads the client's invoices, bills, unreconciled bank lines and aged receivables and payables through the Xero connector in your scheduled task. Manual journals and reconciled bank transactions are not available through the connector, so accounts posted that way are flagged for checking in Xero.</p>
+    <p class="warn" id="xWarn" hidden></p>
+    </div>
+    <footer><button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="xRun" disabled>Send to Agent</button></footer>
+  </div>
+</div>
+
+<div class="modal" id="delModal" hidden role="dialog" aria-modal="true" aria-labelledby="delTitle">
+  <div class="box">
+    <header><h3 id="delTitle">Delete data</h3><button class="x" data-close aria-label="Close">×</button></header>
+    <div id="delBody">
+      <div class="seg"><label><input type="radio" name="delMode" value="period" checked> Data for a period</label><label><input type="radio" name="delMode" value="review"> This whole review</label></div>
+      <div id="delPeriod">
+        <div class="grid2">
+          <label>Quick pick<select id="delPick"></select></label>
+          <span></span>
+          <label>From<input type="date" id="delFrom"></label>
+          <label>To<input type="date" id="delTo"></label>
+        </div>
+        <div class="chks"><label><input type="checkbox" id="delGl" checked> GL lines dated in the period <b id="delGlN">0</b></label>
+          <label><input type="checkbox" id="delAr"> AR open items with an invoice date in the period <b id="delArN">0</b></label>
+          <label><input type="checkbox" id="delAp"> AP open items with an invoice date in the period <b id="delApN">0</b></label></div>
+        <p class="fine" style="font-style:normal">The rest of the review stays. Findings on the deleted lines are removed; send the ledger to Agent again for fresh findings and scores. This cannot be undone – export the review (.json) first if you may need it.</p>
+      </div>
+      <div id="delReview" hidden><p>Deletes the review of <b id="delRvName"></b> from this browser: all its ledger lines, findings, notes and Agent results. This cannot be undone.</p></div>
+    </div>
+    <footer><button class="btn ghost" data-close>Cancel</button><button class="btn no" id="delGo">Delete</button></footer>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/univer.bundle.js"></script>
+<script src="assets/rules-config.js"></script>
+<script src="assets/engine.js"></script>
+<script src="assets/parse.js"></script>
+<script src="assets/store.js"></script>
+<script src="assets/export.js"></script>
+<script src="assets/claude.js"></script>
+<script src="assets/continue.js"></script>
+<script src="assets/sheet.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
