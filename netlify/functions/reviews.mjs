@@ -1,5 +1,5 @@
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { getStore } from '@netlify/blobs';
+import { getStore } from '../lib/store.mjs';
 import { verify, json } from '../lib/session.mjs';
 
 // Saved reviews, on the server (Netlify Blobs store "reviews"), one folder per login and company:

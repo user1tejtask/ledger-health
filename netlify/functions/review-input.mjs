@@ -16,7 +16,7 @@ export default async (req) => {
   }
   if (part === 'previous') {
     const r = t.job.previousId ? await loadEarlier(t.user, t.job.previousId) : null;
-    return r ? json(r) : json({ error: 'No earlier review for this run' }, 404);
+    return r ? new Response(new Blob([JSON.stringify(r)]).stream(), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }) : json({ error: 'No earlier review for this run' }, 404);
   }
   if (part === 'file') {
     const n = parseInt(q.get('n'), 10); const f = (t.job.files || [])[n];

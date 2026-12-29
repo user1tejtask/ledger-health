@@ -142,7 +142,7 @@ document.documentElement.classList.add(/^#r=[\w-]+$/.test(location.hash) ? 'boot
     <header><h3 id="upTitle">Upload general ledger</h3><button class="x" data-close aria-label="Close">×</button></header>
     <div class="drop" id="drop"><input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.pdf" multiple hidden>
       <p><b>Drop the ledger files here</b> or <button class="link" id="pickFile">choose files</button></p>
-      <p class="fine">Any layout is fine – Agent works out the columns. Add aged receivables, aged payables or a chart of accounts as extra sheets or files for a fuller review. Up to 5.5 MB in total.</p></div>
+      <p class="fine">Any layout is fine – Agent works out the columns. Add aged receivables, aged payables or a chart of accounts as extra sheets or files for a fuller review. Up to <span id="upMax">5.5</span> MB in total.</p></div>
     <div id="upInfo" hidden>
       <ul class="filelist" id="upFiles"></ul>
       <div class="grid2">

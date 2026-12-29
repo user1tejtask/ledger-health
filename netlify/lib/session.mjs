@@ -2,6 +2,8 @@
 // Token = base64url(JSON{u,exp}) + "." + HMAC-SHA256(secret)
 const enc = new TextEncoder();
 export const COOKIE = 'lh_session';
+// Largest upload: Netlify takes 6 MB a request, Vercel 4.5 MB
+export const maxMb = () => (process.env.VERCEL ? 4.3 : 5.5);
 export const env = (k, d = '') => (globalThis.Netlify?.env?.get?.(k) ?? process.env[k] ?? d);
 export const secret = () => env('SESSION_SECRET') || ('lh-fallback-' + env('LOGIN_PASSWORD', 'smart@123')); // set SESSION_SECRET in Netlify
 const b64u = (buf) => Buffer.from(buf).toString('base64url');

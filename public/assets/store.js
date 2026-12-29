@@ -29,7 +29,7 @@
   async function loadServer() {
     try {
       const r = await fetch('/api/reviews', { cache: 'no-store' });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText || 'error ' + r.status);
       server = new Map((await r.json()).map((e) => [e.id, e])); online = true;
     } catch (e) { console.warn('server reviews unavailable', e); online = false; if (!server) server = new Map(); say({ type: 'offline', error: e.message }); }
   }
@@ -38,7 +38,7 @@
     try {
       const r = await fetch('/api/reviews', { method: 'POST', headers: { 'Content-Type': 'application/gzip', 'X-Review-Meta': encodeURIComponent(JSON.stringify(LH.store.meta(review))) }, body: await gzip(JSON.stringify(review)) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || r.statusText);
+      if (!r.ok) throw new Error(j.error || r.statusText || 'error ' + r.status);
       if (server) server.set(id, j.entry); online = true; say({ type: 'saved', path: j.path });
     } catch (e) {
       console.warn('server save failed', e); online = false;
@@ -70,7 +70,7 @@
       if (local && (!entry || queue.has(id) || String(local.updatedAt || '') >= String(entry.updatedAt || ''))) return local;
       try {
         const r = await fetch('/api/reviews?id=' + encodeURIComponent(id), { cache: 'no-store' });
-        if (!r.ok) throw new Error(r.statusText);
+        if (!r.ok) throw new Error(((await r.json().catch(() => ({}))).error) || r.statusText || 'error ' + r.status);
         const review = JSON.parse(await gunzip(await r.blob()));
         review.updatedAt = (entry && entry.updatedAt) || review.updatedAt;
         await tx('readwrite', (s) => s.put(review));
@@ -81,7 +81,7 @@
       queue.delete(id); clearTimeout(timers[id]);
       await tx('readwrite', (s) => s.delete(id));
       if (server) server.delete(id);
-      try { const r = await fetch('/api/reviews?id=' + encodeURIComponent(id), { method: 'DELETE' }); if (!r.ok) throw new Error(r.statusText); }
+      try { const r = await fetch('/api/reviews?id=' + encodeURIComponent(id), { method: 'DELETE' }); if (!r.ok) throw new Error(((await r.json().catch(() => ({}))).error) || r.statusText || 'error ' + r.status); }
       catch (e) { say({ type: 'save-failed', error: 'The review was removed here but not on the server: ' + e.message }); }
     },
     async list(refresh) {

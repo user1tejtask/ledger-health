@@ -2,7 +2,7 @@
 //   store "review-jobs":    <user>/<id>         -> job status (sent / running / done / failed, stage, events, error)
 //   store "review-uploads": <user>/<id>/<n>     -> the uploaded file n, exactly as exported (deleted once the review is in)
 //   store "claude-results": <user>/<id>         -> {receivedAt, gz: base64 of the gzipped ledger_review.json}
-import { getStore } from '@netlify/blobs';
+import { getStore } from './store.mjs';
 import { gzipSync } from 'node:zlib';
 
 const jobs = () => getStore({ name: 'review-jobs', consistency: 'strong' });

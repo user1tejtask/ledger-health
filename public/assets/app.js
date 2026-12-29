@@ -374,7 +374,7 @@
 
   /* ---------------- upload: the files go to Claude exactly as exported ---------------- */
   function pickFile(accept, cb, multiple = false) { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = multiple; i.onchange = () => i.files.length && cb(multiple ? [...i.files] : i.files[0]); i.click(); }
-  const MAX = 5.5 * 1024 * 1024;
+  const maxMb = () => S.cfg.maxMb || 5.5;
   /* Period to review (whole year, a quarter or a month) and the earlier review the run continues – used by both forms */
   const monYear = (d) => d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
   function fillPeriods(p) {
@@ -398,7 +398,7 @@
   const openUpload = (R) => {
     const again = R && R.gl ? R : null; $('#upKeep').checked = true; $('#upClient').value = again ? again.client : ''; $('#upClient').dataset.auto = again ? '0' : '1'; $('#upStart').value = again ? again.fyStart : ''; $('#upEnd').value = again ? again.fyEnd : ''; $('#upPeriod').value = '';
     $('#upClients').innerHTML = [...byCompany().keys()].map((c) => `<option value="${esc(c)}"></option>`).join(''); refreshForm('up');
- S.upload = null; $('#upInfo').hidden = true; $('#upRun').disabled = true; $('#upNote').value = ''; $('#upWarn').hidden = true; $('#file').value = ''; $('#uploadModal').hidden = false; };
+ S.upload = null; $('#upInfo').hidden = true; $('#upRun').disabled = true; $('#upNote').value = ''; $('#upWarn').hidden = true; $('#file').value = ''; $('#upMax').textContent = maxMb(); $('#uploadModal').hidden = false; };
   $('#uploadBtn').addEventListener('click', () => openUpload()); $('#emptyUpload').addEventListener('click', () => openUpload());
   $('#pickFile').addEventListener('click', () => $('#file').click());
   $('#file').addEventListener('change', (e) => e.target.files.length && chooseFiles([...e.target.files]));
@@ -414,10 +414,10 @@
     if (!$('#upClient').value.trim() || $('#upClient').dataset.auto === '1') { $('#upClient').value = guessClient(fs[0].name); $('#upClient').dataset.auto = '1'; }
     renderKeep('up');
     const warn = [];
-    if (total > MAX) warn.push(`These files are ${kb(total)} – the limit is 5.5 MB. Save as .xlsx (smaller than .csv) or send only the GL.`);
-    if (!S.cfg.claudeEnabled) warn.push(`Claude is not set up for ${S.cfg.user || 'this login'} yet – the site owner needs to add this login’s scheduled-task token (${S.cfg.keyName || 'ROUTINE_TOKEN_…'}) and Fire URL in Netlify.`);
+    if (total > maxMb() * 1024 * 1024) warn.push(`These files are ${kb(total)} – the limit is ${maxMb()} MB. Save as .xlsx (smaller than .csv) or send only the GL.`);
+    if (!S.cfg.claudeEnabled) warn.push(`Claude is not set up for ${S.cfg.user || 'this login'} yet – the site owner needs to add this login’s scheduled-task token (${S.cfg.keyName || 'ROUTINE_TOKEN_…'}) and Fire URL in the site’s environment variables.`);
     $('#upWarn').hidden = !warn.length; $('#upWarn').textContent = warn.join(' ');
-    $('#upInfo').hidden = !fs.length; $('#upRun').disabled = !fs.length || total > MAX || !S.cfg.claudeEnabled;
+    $('#upInfo').hidden = !fs.length; $('#upRun').disabled = !fs.length || total > maxMb() * 1024 * 1024 || !S.cfg.claudeEnabled;
   }
   $('#upFiles').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b || !S.upload) return; const fs = S.upload.files.filter((_, i) => i !== +b.dataset.rm); S.upload = null; if (fs.length) chooseFiles(fs); else openUpload(); });
   $('#upClient').addEventListener('input', () => { $('#upClient').dataset.auto = '0'; });
@@ -519,7 +519,7 @@
   async function openXero(R) {
     $('#xKeep').checked = true; $('#xPeriod').value = '';
     $('#xWarn').hidden = true; $('#xNote').value = ''; $('#xFind').value = ''; $('#xeroModal').hidden = false;
-    if (!S.cfg.claudeEnabled) { $('#xWarn').hidden = false; $('#xWarn').textContent = `Agent is not set up for ${S.cfg.user || 'this login'} yet – the site owner needs to add this login’s scheduled-task token and Fire URL in Netlify.`; }
+    if (!S.cfg.claudeEnabled) { $('#xWarn').hidden = false; $('#xWarn').textContent = `Agent is not set up for ${S.cfg.user || 'this login'} yet – the site owner needs to add this login’s scheduled-task token and Fire URL in the site’s environment variables.`; }
     renderXeroClients(); await loadXeroClients();
     if (R && R.xero && XC.orgs.some((o) => o.id === R.xero.orgId)) { $('#xClient').value = R.xero.orgId; pickXeroClient(); if (R.fyStart && R.fyEnd) { $('#xStart').value = R.fyStart; $('#xEnd').value = R.fyEnd; $('#xWarn').hidden = true; } }
     refreshForm('x'); setTimeout(() => $('#xFind').focus(), 50);
@@ -652,7 +652,7 @@
   function renderUser() {
     const u = S.cfg.user || ''; $('#userName').textContent = u || 'Signed in';
     $('#userAv').textContent = (u.replace(/[^a-z0-9]/gi, '').slice(0, 2) || '··').toUpperCase();
-    $('#userClaude').innerHTML = S.cfg.claudeEnabled ? `Claude: <b>connected</b> for ${esc(u)} – your scheduled task ${esc(S.cfg.taskId || '')}` : `Claude: <b style="color:var(--bad)">not set up</b> for ${esc(u)} – the site owner adds <code>${esc(S.cfg.keyName || '')}</code> in Netlify`;
+    $('#userClaude').innerHTML = S.cfg.claudeEnabled ? `Claude: <b>connected</b> for ${esc(u)} – your scheduled task ${esc(S.cfg.taskId || '')}` : `Claude: <b style="color:var(--bad)">not set up</b> for ${esc(u)} – the site owner adds <code>${esc(S.cfg.keyName || '')}</code> in the site’s environment variables`;
   }
 
   /* ---------------- sign out ---------------- */

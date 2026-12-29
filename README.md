@@ -62,14 +62,32 @@ Save. If your organisation sets the allowed domains centrally, an Owner adds the
 environments. The Netlify site itself must be **Public** – the site's own login still protects the dashboard, and the
 task's endpoints only accept the per-review token.
 
-## 2. Put it online (Netlify)
+## 2. Put it online
+
+The same project runs on **Vercel** or **Netlify**. Use one of them for real work: each keeps its own saved reviews.
+
+### Vercel
+
+1. Import the GitHub repository in Vercel. Leave the build settings alone – `vercel.json` sets them.
+2. **Storage → Create → Blob**, access **Private** (it holds client ledgers), and connect it to the project. Without it
+   nothing can be saved ("No storage is connected").
+3. **Settings → Environment Variables:** add the variables in the table below, for Production.
+4. **Redeploy** – storage and variables only take effect on a new deploy.
+5. In each login's Claude task, add the site's production address (e.g. `ledger-health.vercel.app`) under **Allowed
+   domains** (section 1c). **Settings → Deployment Protection** must not cover the production address, or the task
+   cannot fetch the files; the site's own login still protects the dashboard.
+
+Uploads can be up to 4.3 MB in total on Vercel (5.5 MB on Netlify). Vercel's free Hobby plan includes 2,000 storage writes and
+listings a month and is for non-commercial use only; over the limit, storage stops for 30 days. Use Pro for the firm.
+
+### Netlify
 
 ```bash
 npm install
 netlify deploy --prod
 ```
 
-Set these on Netlify (Site configuration → Environment variables), then deploy again:
+Set these variables (Netlify: Site configuration → Environment variables), then deploy again:
 
 | Variable | Required | What it is |
 |---|---|---|
@@ -106,7 +124,7 @@ reloaded. All scores are whole numbers.
 
 
 - **Upload.** Drop one or more files (GL, plus aged receivables / payables or a chart of accounts for a fuller review),
-  up to 5.5 MB in total. Company and financial year are optional – Claude takes them from the file. Add a note for
+  up to 5.5 MB in total (4.3 MB on Vercel). Company and financial year are optional – Claude takes them from the file. Add a note for
   Claude if something needs explaining. A bank statement instead of a ledger is reviewed as far as it can be, and the
   Summary sheet says so.
 - **Spreadsheet.** The ribbon has the usual Excel tools – fonts, colours, borders, number formats, merge, wrap, formulas,
@@ -163,7 +181,8 @@ cigma/
   earlier versions are moved to the server automatically the first time that browser opens the site.
 - **Ledger reviews** dropdown: all reviews grouped by company, *Export all (.json)* as a backup, *Import reviews (.json)*.
 - Shared read-only files in `public/data/reviews/<username>/` (with an `index.json`) still appear for that login.
-- To see the files themselves: Netlify → your site → **Blobs** → store `reviews`.
+- To see the files themselves: Netlify → your site → **Blobs** → store `reviews`, or Vercel → **Storage** → your Blob
+  store → `reviews/` (spaces and symbols in company names show as codes, e.g. `A~20~26~20B`).
 
 ### Reviewing the same client again (v1.7)
 
@@ -248,7 +267,9 @@ netlify/lib/users.mjs       logins and each login's Claude task
 netlify/lib/runtext.mjs     the request message sent to the task      ROUTINE.md  the task's saved prompt
 netlify/lib/results.mjs     jobs, uploaded files and results in Netlify Blobs
 netlify/functions/reviews.mjs   saved reviews: <login>/<company>/reviews.json + one file per review
-netlify/edge-functions/auth.js   blocks every page until signed in
+netlify/edge-functions/auth.js   blocks every page until signed in (on Vercel: middleware.js)
+netlify/lib/store.mjs       file storage: Netlify Blobs or Vercel Blob, whichever host it runs on
+api/, vercel.json           run the functions above on Vercel
 ```
 
 ## Security notes

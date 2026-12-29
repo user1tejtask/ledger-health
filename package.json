@@ -3,13 +3,15 @@
   "version": "1.7.0",
   "private": true,
   "type": "module",
-  "description": "Ledger Health \u2013 ledger review dashboard (Netlify site + functions)",
+  "description": "Ledger Health – ledger review dashboard (Netlify site + functions)",
   "scripts": {
     "dev": "netlify dev",
     "deploy:preview": "netlify deploy",
     "deploy:prod": "netlify deploy --prod"
   },
   "dependencies": {
-    "@netlify/blobs": "^11.1.13"
+    "@netlify/blobs": "^11.1.13",
+    "@vercel/blob": "^3.0.1",
+    "@vercel/functions": "^4.0.8"
   }
 }
