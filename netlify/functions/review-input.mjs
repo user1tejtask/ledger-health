@@ -9,6 +9,7 @@ import { SKILL_FILES } from '../lib/skill-bundle.mjs';
 // part=file&n=0 gives uploaded file 0 exactly as the user uploaded it.
 export default async (req) => {
   const t = await jobFromTask(req); if (!t) return json({ error: 'Invalid job or token' }, 403);
+  if (t.job.status === 'stopped') return json({ error: 'The user stopped this review on the website. Stop now.' }, 410);
   const q = new URL(req.url).searchParams; const part = q.get('part');
   if (part === 'skill') {
     if (t.job.status === 'sent') await saveJob(t.user, t.id, { status: 'running', stage: 'reading', startedAt: new Date().toISOString(), events: [...(t.job.events || []), { at: new Date().toISOString(), text: 'Agent has started and is downloading the ledger' }] });

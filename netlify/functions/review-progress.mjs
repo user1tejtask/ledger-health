@@ -8,6 +8,7 @@ const STAGES = ['reading', 'structuring', 'tests', 'review', 'checking'];
 export default async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const t = await jobFromTask(req); if (!t) return json({ error: 'Invalid job or token' }, 403);
+  if (t.job.status === 'stopped') return json({ ok: true, stopped: true, message: 'The user stopped this review on the website. Stop now and do not send a result.' });
   if (t.job.status === 'done' || t.job.status === 'failed') return json({ ok: true, ignored: true });
   let b = {}; try { b = await req.json(); } catch {}
   const stage = STAGES.includes(b.stage) ? b.stage : t.job.stage;

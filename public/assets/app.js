@@ -66,7 +66,7 @@
     if (S.view === 'overview') renderOverview();
     $('#reviewsLabel').textContent = S.R ? `Review ${ukd(S.R.createdAt)}` : 'Ledger reviews';
     const byClient = {}; S.list.forEach((m) => (byClient[m.client] = byClient[m.client] || []).push(m));
-    const running = S.jobs.length ? '<h4>Agent is reviewing</h4>' + S.jobs.map((j) => `<button class="rv" data-job="${esc(j.id)}"><b>${esc(j.client || j.files.join(', '))}</b><span class="sc"><span class="spin"></span></span><small>${j.failed ? 'Failed – click for details' : 'Sent ' + esc(new Date(j.startedAt).toLocaleString('en-GB'))} · ${esc(j.files.join(', '))}</small></button>`).join('') : '';
+    const running = S.jobs.length ? '<h4>Agent is reviewing</h4>' + S.jobs.map((j) => `<button class="rv" data-job="${esc(j.id)}"><b>${esc(j.client || j.files.join(', '))}</b><span class="sc">${j.failed || isQuiet(j) ? '' : '<span class="spin"></span>'}</span><small>${j.failed ? 'Failed – click for details' : 'Sent ' + esc(new Date(j.startedAt).toLocaleString('en-GB'))} · ${esc(j.files.join(', '))}</small></button>`).join('') : '';
     $('#reviewsList').innerHTML = running + (Object.keys(byClient).length ? Object.entries(byClient).map(([c, ms]) => `<h4 class="co"><span>${esc(c)}</span>${ms.some((m) => !m.shared) ? `<button class="codel" data-delco="${esc(c)}" aria-label="Delete all reviews of ${esc(c)}">Delete</button>` : ''}</h4>` + ms.map((m) =>
       `<button class="rv${S.R && S.R.id === m.id ? ' on' : ''}" data-id="${esc(m.id)}"><b>FY ${esc(ukd(m.fyStart))} – ${esc(ukd(m.fyEnd))}</b><span class="sc">${esc(m.score)}<small> /100</small></span><small>Reviewed ${esc(ukd(m.createdAt))} · ${esc(m.lines)} lines · ${m.mode === 'changes' ? 'changes only' : 'full year'} · ${m.claude === 'done' ? 'reviewed by Agent' : 'not reviewed'}${m.shared ? ' · shared' : ''}</small></button>`).join('')).join('')
       : (running ? '' : '<h4>No reviews yet</h4>')) + `<p class="store-note${LH.store.online() ? '' : ' bad'}">${LH.store.online() ? `Saved on the server in <b>${esc(S.cfg.user || '')}/${S.R ? esc(S.R.client) + '/' : '&lt;company&gt;/'}</b> – the same on every computer you sign in on` : 'Server storage unavailable – changes are kept in this browser and sent when it is back'}</p><div class="acts"><button class="btn small" id="impBtn">Import reviews (.json)</button><button class="btn small" id="expAllBtn">Export all (.json)</button>${S.R ? '<button class="btn small no" id="delBtn">Delete data…</button>' : ''}</div>`;
@@ -359,11 +359,12 @@
     $('#ovHead').innerHTML = '<tr>' + ovCols().map(([k, t]) => `<th class="${k === 'client' ? 'ov-name' : ''}" data-k="${k}" aria-sort="${OV.sort === k ? (OV.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button>${esc(t)}${OV.sort === k ? (OV.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('') + '</tr>';
     const q = $('#ovQ').value.trim().toLowerCase();
     const shown = rows.filter((c) => !q || c.client.toLowerCase().includes(q)).sort((a, b) => { const x = ovVal(a, OV.sort), y = ovVal(b, OV.sort); return (x < y ? -1 : x > y ? 1 : 0) * OV.dir || a.client.localeCompare(b.client, 'en-GB'); });
-    const pending = live.filter((j) => j.client && !groups.has(j.client)).map((j) => `<tr class="pending"><td class="ov-name"><b>${esc(j.client)}</b><span class="ov-job"><span class="spin"></span>First review in progress…</span></td><td colspan="${AREAS.length + 2}"></td></tr>`);
+    const ovJob = (j, t) => `<span class="ov-job${isQuiet(j) ? ' quiet' : ''}">${isQuiet(j) ? `No news from the Agent for ${j.quiet} min` : `<span class="spin"></span>${t}`} <button class="link" data-stop="${esc(j.id)}" aria-label="Stop the review of ${esc(j.client || 'this ledger')}">Stop</button></span>`;
+    const pending = live.filter((j) => j.client && !groups.has(j.client)).map((j) => `<tr class="pending"><td class="ov-name"><b>${esc(j.client)}</b>${ovJob(j, 'First review in progress…')}</td><td colspan="${AREAS.length + 2}"></td></tr>`);
     $('#ovGrid').innerHTML = pending.join('') + shown.map((c) => {
       const e = c.e; const sc = Math.round(e.score); const [cls, txt] = band(sc);
       return `<tr data-id="${esc(e.id)}" tabindex="0" aria-label="Open ${esc(c.client)}">
-        <td class="ov-name"><b>${esc(c.client)}</b>${e.source === 'xero' || /^Xero/.test(e.fileName || '') ? ' <span class="ov-src">Xero</span>' : ''}${c.job ? '<span class="ov-job"><span class="spin"></span>Agent is reviewing a new ledger…</span>' : ''}</td>
+        <td class="ov-name"><b>${esc(c.client)}</b>${e.source === 'xero' || /^Xero/.test(e.fileName || '') ? ' <span class="ov-src">Xero</span>' : ''}${c.job ? ovJob(c.job, 'Agent is reviewing a new ledger…') : ''}</td>
         <td class="ov-score"><b style="color:${band(sc)[2]}">${sc}</b><small> /100</small><span class="badge ${cls}">${txt}</span><span class="ov-f">${e.open} open finding${e.open === 1 ? '' : 's'}</span></td>
         ${AREAS.map((_, i) => { const a = (e.areas || [])[i]; return cell(a ? a[0] : null, a ? a[1] : 0); }).join('')}
         <td class="ov-date">${ukd(e.createdAt)}<span class="ov-f">${e.fyStart ? `FY ${ukd(e.fyStart)} – ${ukd(e.fyEnd)}` : ''}</span></td>
@@ -375,8 +376,8 @@
     $('#ovSub').textContent = rows.length ? `${rows.length} compan${rows.length === 1 ? 'y' : 'ies'} · latest review of each · click a company to open it` : 'Nothing reviewed yet';
   }
   $('#ovHead').addEventListener('click', (e) => { const th = e.target.closest('th[data-k]'); if (!th) return; const k = th.dataset.k; if (OV.sort === k) OV.dir = -OV.dir; else { OV.sort = k; OV.dir = k === 'date' ? -1 : 1; } renderOverview(); });
-  $('#ovGrid').addEventListener('click', (e) => { const r = e.target.closest('tr[data-id]'); if (r) openReview(r.dataset.id); });
-  $('#ovGrid').addEventListener('keydown', (e) => { const r = e.target.closest('tr[data-id]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openReview(r.dataset.id); } });
+  $('#ovGrid').addEventListener('click', (e) => { const st = e.target.closest('[data-stop]'); if (st) { askStop(st.dataset.stop); return; } const r = e.target.closest('tr[data-id]'); if (r) openReview(r.dataset.id); });
+  $('#ovGrid').addEventListener('keydown', (e) => { if (e.target.closest('[data-stop]')) return; const r = e.target.closest('tr[data-id]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openReview(r.dataset.id); } });
   $('#ovQ').addEventListener('input', renderOverview);
   $('#backOv').addEventListener('click', () => goOverview());
   $('#ovUpload').addEventListener('click', () => $('#uploadBtn').click()); $('#ovDemo').addEventListener('click', () => $('#demoBtn').click());
@@ -643,7 +644,8 @@
   /* ---------------- Claude review jobs: send, wait, load the result ---------------- */
   const jobsKey = () => 'lh:jobs:' + (S.cfg.user || '');
   const saveJobs = () => { try { localStorage.setItem(jobsKey(), JSON.stringify(S.jobs)); } catch { } };
-  const loadJobs = () => { try { S.jobs = JSON.parse(localStorage.getItem(jobsKey()) || '[]').filter((j) => j && j.id && Date.now() - Date.parse(j.startedAt) < 36 * 3600e3); } catch { S.jobs = []; } };
+  const isQuiet = (j) => !j.failed && j.quiet >= 10; // minutes without news: the run may have been stopped in Claude, which the site is not told
+  const loadJobs = () => { try { S.jobs = JSON.parse(localStorage.getItem(jobsKey()) || '[]').filter((j) => j && j.id && Date.now() - Date.parse(j.startedAt) < 36 * 3600e3).map((j) => (j.silent ? { ...j, failed: false, silent: false } : j)); } catch { S.jobs = []; } };
   async function sendToClaude(files, meta) {
     const fd = new FormData(); files.forEach((f) => fd.append('files', f, f.name));
     Object.entries(meta).forEach(([k, v]) => fd.append(k, v || ''));
@@ -668,7 +670,8 @@
     const link = job.sessionUrl && /^https:\/\/claude\.ai\//.test(job.sessionUrl) ? job.sessionUrl : '';
     $('#waitRun').hidden = !link; if (link) $('#waitRun').href = link;
     $('#waitSteps').innerHTML = st.status === 'failed' ? '' : steps.map(([, t], i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}">${esc(t)}</li>`).join('');
-    const ev = (st.events || []).slice(-1)[0]; $('#waitLive').textContent = st.status === 'failed' ? '' : ev ? ev.text : 'Starting…';
+    const ev = (st.events || []).slice(-1)[0]; const quiet = st.status !== 'failed' && st.status !== 'done' && isQuiet(job); $('#waitLive').classList.toggle('quiet', quiet);
+    $('#waitLive').textContent = st.status === 'failed' ? '' : quiet ? `No news from the Agent for ${job.quiet} minutes. If you stopped the run in Claude, press Stop review.` : ev ? ev.text : 'Starting…'; $('#waitStop').hidden = st.status === 'failed' || st.status === 'done';
     const mins = Math.floor((Date.now() - Date.parse(job.startedAt)) / 60000);
     $('#waitTime').textContent = st.status === 'failed' ? '' : `Sent ${mins ? mins + ' min' : 'just now'}${mins ? ' ago' : ''} · usually 5–15 minutes · you can leave this page and come back`;
     $('#waitHide').textContent = st.status === 'failed' ? 'Close' : 'View other reviews while waiting';
@@ -678,9 +681,27 @@
     const j = S.jobs.find((x) => x.id === S.watching); if (j && j.failed) { S.jobs = S.jobs.filter((x) => x.id !== j.id); saveJobs(); }
     hideWaiting(); if (S.view === 'company') renderAll(); else renderTop(); renderJobChip();
   });
+  /* stop a review: the site stops waiting and refuses anything the run still sends (the run itself is stopped in Claude) */
+  function askStop(id) {
+    const j = S.jobs.find((x) => x.id === id); if (!j) return; const link = /^https:\/\/claude\.ai\//.test(j.sessionUrl || '') ? j.sessionUrl : '';
+    $('#stopName').textContent = j.client || j.files.join(', ') || 'this ledger'; $('#stopRunBox').hidden = !link; if (link) $('#stopRun').href = link;
+    $('#stopGo').dataset.id = id; $('#stopGo').disabled = false; $('#stopGo').textContent = 'Stop review'; $('#stopModal').hidden = false; $('#stopKeep').focus();
+  }
+  $('#waitStop').addEventListener('click', () => askStop(S.watching));
+  $('#stopGo').addEventListener('click', async () => {
+    const b = $('#stopGo'), id = b.dataset.id; b.disabled = true; b.textContent = 'Stopping…';
+    try {
+      const r = await fetch('api/review-status?id=' + encodeURIComponent(id), { method: 'DELETE' }); const a = await r.json().catch(() => ({}));
+      if (!r.ok && r.status !== 404) throw new Error(a.error || r.statusText || 'error ' + r.status);
+      $('#stopModal').hidden = true;
+      if (a.status === 'done') { toast('This review had already finished – loading it'); poll(); return; }
+      S.jobs = S.jobs.filter((x) => x.id !== id); saveJobs(); if (S.watching === id) hideWaiting();
+      if (S.view === 'company') renderAll(); else renderTop(); renderJobChip(); toast('Review stopped');
+    } catch (err) { b.disabled = false; b.textContent = 'Stop review'; toast('Could not stop the review: ' + err.message, 8000); }
+  });
   function renderJobChip() {
     const live = S.jobs.filter((j) => !j.failed); const c = $('#jobChip');
-    c.hidden = !S.jobs.length || S.watching != null; $('#jobChipText').textContent = live.length ? `Agent is reviewing ${live.length > 1 ? live.length + ' ledgers' : live[0].client || 'a ledger'}…` : 'An Agent review failed';
+    c.hidden = !S.jobs.length || S.watching != null; $('#jobChip .spin').hidden = !live.some((j) => !isQuiet(j)); $('#jobChipText').textContent = live.length && live.every(isQuiet) ? `No news from the Agent on ${live.length > 1 ? live.length + ' ledgers' : live[0].client || 'a ledger'}` : live.length ? `Agent is reviewing ${live.length > 1 ? live.length + ' ledgers' : live[0].client || 'a ledger'}…` : 'An Agent review failed';
   }
   $('#jobChip').addEventListener('click', () => { const j = S.jobs[0]; if (j) watchJob(j.id); });
   function watchJob(id) { const j = S.jobs.find((x) => x.id === id); if (!j) return; S.watching = id; renderJobChip(); showWaiting(j, j.failed ? { status: 'failed', error: j.error, sessionUrl: j.sessionUrl } : { status: 'running', stage: 'starting' }); if (!j.failed) poll(); }
@@ -690,6 +711,9 @@
     const live = S.jobs.filter((j) => !j.failed); if (!live.length) return;
     for (const job of live) {
       let st; try { const res = await fetch('api/review-status?id=' + encodeURIComponent(job.id)); st = await res.json().catch(() => ({})); if (!res.ok) st = { status: res.status === 404 ? 'failed' : 'running', error: st.error || res.statusText }; } catch { continue; }
+      if (!S.jobs.includes(job)) continue; // stopped while the request was out
+      if (st.stopped) { S.jobs = S.jobs.filter((x) => x !== job); saveJobs(); if (S.watching === job.id) hideWaiting(); renderTop(); toast(`The review of ${job.client || 'a ledger'} was stopped`); continue; }
+      if ((st.quiet || 0) !== (job.quiet || 0)) { const was = isQuiet(job); job.quiet = st.quiet || 0; saveJobs(); if (was || isQuiet(job)) { renderTop(); renderJobChip(); } }
       if (st.status === 'done' && st.result) {
         if (S.watching === job.id) showWaiting(job, { ...st, stage: 'saving' });
         try {
@@ -708,7 +732,7 @@
           toast(`Agent review ready for ${review.client} – ${review.gl.length.toLocaleString('en-GB')} lines, ${review.continued ? addedText(review) : review.findings.length + ' findings'}`, 8000);
         } catch (err) { console.error(err); Object.assign(job, { failed: true, error: 'Agent’s result could not be loaded: ' + err.message }); saveJobs(); if (S.watching === job.id) showWaiting(job, { status: 'failed', error: job.error }); }
       } else if (st.status === 'failed') {
-        Object.assign(job, { failed: true, error: st.error || 'The review failed' }); saveJobs();
+        Object.assign(job, { failed: true, silent: !!st.silent, error: st.error || 'The review failed' }); saveJobs();
         if (S.watching === job.id) showWaiting(job, st); else toast(`Agent review for ${job.client || 'a ledger'} failed – open it from Ledger reviews`, 7000);
       } else if (S.watching === job.id) showWaiting(job, st);
     }

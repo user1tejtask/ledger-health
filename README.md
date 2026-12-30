@@ -30,6 +30,10 @@ no Claude connection box in the site any more.
    when the result arrives it is loaded into the dashboard and saved as a review. You can leave the page and come back.
    The uploaded files are deleted from the site once the result is in.
 
+**Stopping a review.** Claude does not tell the site when a run is stopped there. Press **Stop review** on the waiting
+screen (or *Stop* beside the company): the site stops waiting and refuses anything the run still sends. After 10 minutes
+without news the site says so, and after 30 (15 if the task never started) it gives up by itself.
+
 **The skill.** A scheduled task can't load a claude.ai plugin, so the site carries its own copy of the Ledger Review
 skill in `skill/ledger-health-review/` (SKILL.md, the plugin's `claude-review-guide.md`, `tests.md` and `config.json`,
 and two scripts) and the task downloads it at the start of every run. After editing the skill, run

@@ -1,5 +1,5 @@
 // Review jobs, uploaded ledger files and Claude's results, in Netlify Blobs, kept apart per login.
-//   store "review-jobs":    <user>/<id>         -> job status (sent / running / done / failed, stage, events, error)
+//   store "review-jobs":    <user>/<id>         -> job status (sent / running / done / failed / stopped, stage, events, error)
 //   store "review-uploads": <user>/<id>/<n>     -> the uploaded file n, exactly as exported (deleted once the review is in)
 //   store "claude-results": <user>/<id>         -> {receivedAt, gz: base64 of the gzipped ledger_review.json}
 import { getStore } from './store.mjs';
@@ -13,6 +13,7 @@ export const loadJob = (user, id) => jobs().get(`${user}/${id}`, { type: 'json' 
 export async function saveJob(user, id, patch) {
   const cur = (await loadJob(user, id)) || {};
   const next = { ...cur, ...patch, updatedAt: new Date().toISOString() };
+  if (cur.status === 'stopped') next.status = 'stopped'; // stopped by the user: nothing the task still sends starts it again
   await jobs().setJSON(`${user}/${id}`, next);
   return next;
 }
@@ -23,7 +24,9 @@ export const saveResult = (user, id, text) => results().setJSON(`${user}/${id}`,
 export const loadResult = (user, id) => results().get(`${user}/${id}`, { type: 'json' });
 
 // Everything kept about past runs of a company: status, Claude's raw result and any uploaded file still there.
-const running = (j) => (j.status === 'sent' || j.status === 'running') && Date.now() - Date.parse(j.updatedAt || j.createdAt || 0) < 60 * 60e3;
+// Claude does not tell the site when a run is stopped there, so a run is given up on after this long without news.
+export const SILENT_MS = 30 * 60e3;
+const running = (j) => (j.status === 'sent' || j.status === 'running') && Date.now() - Date.parse(j.updatedAt || j.createdAt || 0) < SILENT_MS;
 export async function companyRuns(user, client, ids = []) {
   const { blobs } = await jobs().list({ prefix: `${user}/` }); const out = [];
   await Promise.all(blobs.map(async ({ key }) => {

@@ -68,7 +68,7 @@ document.documentElement.classList.add(/^#r=[\w-]+$/.test(location.hash) ? 'boot
       <p class="wait-sub" id="waitSub"></p>
       <ol class="wait-steps" id="waitSteps"></ol>
       <p class="wait-live" id="waitLive"></p>
-      <div class="wait-acts"><span class="fine" id="waitTime"></span><a class="btn small ghost" id="waitRun" target="_blank" rel="noopener" hidden>Open the Agent run</a><button class="btn small ghost" id="waitHide">View other reviews while waiting</button></div>
+      <div class="wait-acts"><span class="fine" id="waitTime"></span><a class="btn small ghost" id="waitRun" target="_blank" rel="noopener" hidden>Open the Agent run</a><button class="btn small ghost" id="waitStop">Stop review</button><button class="btn small ghost" id="waitHide">View other reviews while waiting</button></div>
     </div>
   </section>
   <section class="card health" id="healthCard">
@@ -199,6 +199,17 @@ document.documentElement.classList.add(/^#r=[\w-]+$/.test(location.hash) ? 'boot
       <p>The ledger lines, findings, Fixed / Declined / Parked statuses, notes and Agent results go too, for everyone who uses this login. <b>This cannot be undone.</b> To keep a copy, cancel and use “Export all (.json)” first.</p>
     </div>
     <footer><button class="btn ghost" data-close id="coCancel">Cancel</button><button class="btn no" id="coGo">Delete</button></footer>
+  </div>
+</div>
+
+<div class="modal" id="stopModal" hidden role="dialog" aria-modal="true" aria-labelledby="stopTitle">
+  <div class="box">
+    <header><h3 id="stopTitle">Stop this review?</h3><button class="x" data-close aria-label="Close">×</button></header>
+    <div>
+      <p>The review of <b id="stopName"></b> will be cancelled here, and nothing from this run will be added. Earlier reviews stay as they are.</p>
+      <p>If the run is still going in Claude, stop it there too<span id="stopRunBox">: <a id="stopRun" target="_blank" rel="noopener">open the run ↗</a></span>.</p>
+    </div>
+    <footer><button class="btn ghost" data-close id="stopKeep">Keep waiting</button><button class="btn no" id="stopGo">Stop review</button></footer>
   </div>
 </div>
 

@@ -10,6 +10,7 @@ import { saveJob, saveResult, removeUploads } from '../lib/results.mjs';
 export default async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const t = await jobFromTask(req); if (!t) return json({ error: 'Invalid job or token' }, 403);
+  if (t.job.status === 'stopped') return json({ error: 'The user stopped this review on the website. Do not send it again.', stopped: true }, 410);
   const buf = Buffer.from(await req.arrayBuffer());
   let text;
   try { text = buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf).toString('utf8') : buf.toString('utf8'); } catch { return json({ error: 'The body is not valid gzip' }, 400); }

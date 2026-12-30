@@ -51,6 +51,7 @@ ${earlierStep(site, q, token, job)}   Tell the website where you are at each sta
 \`\`\`
 curl -fsS -X POST -H "X-Job-Token: ${token}" -H 'Content-Type: application/json' "${site}/api/review-progress?${q}" -d '{"stage":"structuring","text":"Xero layout with account blocks, 4,210 lines"}'
 \`\`\`
+   Send one at every stage, and during long work at least every 10 minutes, so the website knows you are still going. If the answer has "stopped":true, the user has stopped this review: stop at once and send no result.
 
 3. Send the result back (instead of SKILL.md's $OUTPUT_DIR step), only after check_result.py prints OK:
 \`\`\`
@@ -103,6 +104,7 @@ ${earlierStep(site, q, token, job)}   Tell the website where you are at each sta
 \`\`\`
 curl -fsS -X POST -H "X-Job-Token: ${token}" -H 'Content-Type: application/json' "${site}/api/review-progress?${q}" -d '{"stage":"reading","text":"Pulling invoices from Xero - page 3"}'
 \`\`\`
+   Send one at every stage, and during long work at least every 10 minutes, so the website knows you are still going. If the answer has "stopped":true, the user has stopped this review: stop at once and send no result.
 
 3. Send the result back, only after check_result.py prints OK:
 \`\`\`
