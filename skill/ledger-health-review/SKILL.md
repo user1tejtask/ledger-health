@@ -12,6 +12,7 @@ its own: it uploads the client's files to you exactly as they were exported and 
 
 Files in this skill (`SKILL_DIR` = the folder this file is in):
 - `config.json` - thresholds, word lists, the only allowed **review_categories** and **review_areas**.
+- `reference/reading-images.md` - how to read photos, screenshots and scanned pages.
 - `reference/tests.md` - the test definitions (standard flags, AR/AP matches, deeper tests).
 - `reference/claude-review-guide.md` - how to judge account heads, account types, rule findings and your own insights,
   and how to choose Category and Area. (It was written for the desktop plugin: its TSV/CSV file names and
@@ -33,6 +34,11 @@ The uploaded files are where the request says (for a website request: `/tmp/lh/i
 directory, `$INPUT_DIR`, `/mnt/user-data/uploads` or `/mnt/data`). If pandas or openpyxl is missing,
 `pip install -q pandas openpyxl xlrd`. Open every sheet of every file with pandas/openpyxl (`header=None`, all as text first) and print the first ~25 rows
 and the shape of each, so you can see the real layout.
+
+The request may say what the user thinks each file is (`the user says it is ...`). Use it as the starting point, but go by
+the content: if a file is plainly something else, or one workbook holds several reports, use it for what it is and say so
+in `source.warnings`. Several files with the same label (pages, screenshots, months) are parts of one report: join them in
+order. **Images and scanned PDFs:** follow `reference/reading-images.md` first.
 
 Decide what each sheet is: **general ledger / account transactions** (the main input), **AR open items** (aged
 receivables / invoices awaiting payment), **AP open items** (aged payables / bills awaiting payment), **chart of
@@ -65,6 +71,15 @@ Build the template tables (one row per ledger line, in the order of the source):
 `vat_rate` (same decimal), `vat_rate_name` (tax code text, e.g. "20% (VAT on Expenses)"), `account_code`, `account`,
 `accts_group`. Debit and credit are positive numbers rounded to 2 dp, one of them 0. If VAT rate is not given but VAT
 amount and net are, rate = VAT / net rounded to the nearest standard rate (0, 0.05, 0.2).
+
+**ar / ap from an aged report** (Xero *Aged Receivables Detail* / *Aged Payables Detail* and the like): one row per invoice or
+bill. The contact is often a heading above its lines - carry it down. Drop contact totals, the grand total and percentage
+rows. `total` is the amount **still owed** (the Total / Outstanding / Balance column, or the ageing columns added up), not
+the original invoice value; credit notes and overpayments are negative. Add up your rows and agree them to the report's
+own total. Put the report's "As at" date in `open_items.as_of`; if it is not the review period end, say so in
+`source.warnings`. A **summary** report (one total per contact, no invoice dates) cannot fill these sheets: leave the sheet
+empty and warn that the Detail report is needed. If there is no AR or no AP at all, leave it empty and warn that the
+overdue and paid-match checks for it did not run.
 
 **ar** - `contact, invoice_date, due_date, invoice_number, invoice_reference, total`.
 **ap** - `contact, invoice_date, due_date, invoice_reference, total`.

@@ -14,10 +14,12 @@ curl -fsS -H "X-Job-Token: ${token}" "${site}/api/review-input?${q}&part=previou
    If that download answers 404, carry on as a first review.
 ` : ''}`;
 
+const KIND = { gl: 'the general ledger (gl)', ap: 'unpaid bills / aged payables (ap)', ar: 'unpaid invoices / aged receivables (ar)', all: 'one file with everything (gl, ap and ar)', other: 'other supporting data' };
+
 export function runText({ id, user, site, token, job }) {
   const q = `u=${encodeURIComponent(user)}&id=${id}`;
   const fy = job.fyStart && job.fyEnd ? `${job.fyStart} to ${job.fyEnd}` : 'not given - work it out from the dates (see the skill)';
-  const files = job.files.map((f, i) => `  ${safeName(f.name, i)}   (uploaded as "${f.name}")`).join('\n');
+  const files = job.files.map((f, i) => `  ${safeName(f.name, i)}   (uploaded as "${f.name}"${KIND[f.kind] ? `; the user says it is ${KIND[f.kind]}` : ''})`).join('\n');
   const dl = job.files.map((f, i) => `curl -fsS -H "$H" "$B&part=file&n=${i}" -o "in/${safeName(f.name, i)}"`).join('\n');
   return `Ledger Health review request (format 2 - raw files).
 review_id: ${id}

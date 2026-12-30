@@ -1,4 +1,4 @@
-# Ledger Health – v1.8 (Claude reviews every upload, or a client straight from Xero)
+# Ledger Health – v1.9 (Claude reviews every upload, or a client straight from Xero)
 
 A website for Smart Cloud Accountants' monthly ledger reviews. Upload a client's general ledger **in any layout**
 (Xero, QuickBooks, Sage, FreeAgent, the TejTeams template or a home-made spreadsheet) and Claude does the whole review:
@@ -225,11 +225,21 @@ The **period** selector (full year, quarters, months) filters the scores, tiles 
 
 ## Uploading a ledger
 
-- Excel (`.xlsx`, `.xlsm`, `.xls`), `.csv` or a PDF report, in whatever layout the software exports – headings on any
-  row, account-block layouts (`429 - General Expenses`), one signed Amount column or Debit/Credit, Sage or QuickBooks
-  type codes. Claude works out the columns each time.
-- Best results: Xero *Account Transactions* / *General Ledger Detail* for the whole year, with AR, AP and the chart of
-  accounts as extra sheets or files.
+The upload window has a tile for each report. Drop everything at once and the site sorts the files by name, or drop
+each on its own tile; use the list on a file to change what it is.
+
+| Tile | Xero report | Needed? |
+|---|---|---|
+| General ledger (GL) | *Account Transactions*, whole period | Yes |
+| Unpaid bills (AP) | *Aged Payables Detail*, as at the period end | For overdue bills and paid-match checks |
+| Unpaid invoices (AR) | *Aged Receivables Detail*, as at the same date | For paid-match checks |
+| One file with everything | One Excel file with GL, AP and AR as sheets | Instead of the three above |
+
+- Formats: Excel (`.xlsx`, `.xlsm`, `.xls`), `.csv`, PDF, or images (PNG, JPG, WEBP, GIF, BMP, TIFF, HEIC), mixed as you like, in
+  whatever layout the software exports. Several images of one report go on the same tile.
+- Limit: 4.3 MB in total on Vercel (5.5 MB on Netlify). Large PNG, JPG, WEBP and BMP images are made smaller in the browser first.
+- Use an Excel or CSV export when you can. Figures read from images can be misread, so spot-check them.
+- Use the *Detail* aged reports: the *Summary* ones have no invoice dates or references.
 - *Try the demo ledger* loads **Demo Trading Ltd**, a made-up company with planted mistakes (demo data only).
 
 ## Review with Xero (v1.5)

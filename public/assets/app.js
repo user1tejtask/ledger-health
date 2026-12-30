@@ -244,7 +244,7 @@
     if (!S.cfg.claudeEnabled) { toast(`Claude is not set up for ${S.cfg.user || 'this login'} yet`); return; }
     const R = S.R; const file = LH.workbookFile(R);
     const e = LH.earlierReview(S.list, R.client, R.fyStart, R.fyEnd);
-    await sendToClaude([file], { previousId: e ? e.id : '', keep: true, client: R.client, fyStart: R.fyStart, fyEnd: R.fyEnd, note: `This is the Ledger Health reviewed workbook for ${R.client}, sent again${R.edited ? ' after the reviewer edited the ledger' : ''}. Take the ledger lines from the gl sheet; its flag, Finding IDs and Review Note columns and the Review Findings sheet are from the earlier review, not ledger data; ar and ap sheets have the open items.` });
+    await sendToClaude([file], { kinds: '["all"]', previousId: e ? e.id : '', keep: true, client: R.client, fyStart: R.fyStart, fyEnd: R.fyEnd, note: `This is the Ledger Health reviewed workbook for ${R.client}, sent again${R.edited ? ' after the reviewer edited the ledger' : ''}. Take the ledger lines from the gl sheet; its flag, Finding IDs and Review Note columns and the Review Findings sheet are from the earlier review, not ledger data; ar and ap sheets have the open items.` });
   }
 
   /* ---------------- finding panel ---------------- */
@@ -398,41 +398,83 @@
   const openUpload = (R) => {
     const again = R && R.gl ? R : null; $('#upKeep').checked = true; $('#upClient').value = again ? again.client : ''; $('#upClient').dataset.auto = again ? '0' : '1'; $('#upStart').value = again ? again.fyStart : ''; $('#upEnd').value = again ? again.fyEnd : ''; $('#upPeriod').value = '';
     $('#upClients').innerHTML = [...byCompany().keys()].map((c) => `<option value="${esc(c)}"></option>`).join(''); refreshForm('up');
- S.upload = null; $('#upInfo').hidden = true; $('#upRun').disabled = true; $('#upNote').value = ''; $('#upWarn').hidden = true; $('#file').value = ''; $('#upMax').textContent = maxMb(); $('#uploadModal').hidden = false; };
+ S.upload = null; $('#upInfo').hidden = true; $('#upRun').disabled = true; $('#upNote').value = ''; $('#upWarn').hidden = true; $('#file').value = ''; $('#upMax').textContent = maxMb(); renderUpload(); $('#uploadModal').hidden = false; };
   $('#uploadBtn').addEventListener('click', () => openUpload()); $('#emptyUpload').addEventListener('click', () => openUpload());
-  $('#pickFile').addEventListener('click', () => $('#file').click());
-  $('#file').addEventListener('change', (e) => e.target.files.length && chooseFiles([...e.target.files]));
+  $('#pickFile').addEventListener('click', () => { S.upKind = ''; $('#file').click(); });
+  $('#file').addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) chooseFiles(fs, S.upKind); });
   const drop = $('#drop');
   ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', (e) => e.dataTransfer.files.length && chooseFiles([...e.dataTransfer.files]));
   const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
-  function chooseFiles(files) {
-    S.upload = { files: [...((S.upload && S.upload.files) || []), ...files].filter((f, i, a) => a.findIndex((x) => x.name === f.name && x.size === f.size) === i) };
-    const fs = S.upload.files, total = fs.reduce((n, f) => n + f.size, 0);
-    $('#upFiles').innerHTML = fs.map((f, i) => `<li><span>${esc(f.name)} <small>${kb(f.size)}</small></span><button class="link" data-rm="${i}">Remove</button></li>`).join('');
-    if (!$('#upClient').value.trim() || $('#upClient').dataset.auto === '1') { $('#upClient').value = guessClient(fs[0].name); $('#upClient').dataset.auto = '1'; }
+  // what each file is: sent with the upload, so Claude knows which report it is reading
+  const KINDS = [['gl', 'General ledger (GL)', 'Account Transactions for the whole period. Needed.'], ['ap', 'Unpaid bills (AP)', 'Aged Payables Detail as at the period end.'], ['ar', 'Unpaid invoices (AR)', 'Aged Receivables Detail as at the same date.'], ['all', 'One file with everything', 'An Excel file with GL, AP and AR as sheets.'], ['other', 'Other', 'For example a chart of accounts.']];
+  const IMAGE = /\.(png|jpe?g|webp|gif|bmp|tiff?|heic|heif)$/i, OK_FILE = /\.(xlsx|xlsm|xls|csv|tsv|txt|pdf|png|jpe?g|webp|gif|bmp|tiff?|heic|heif)$/i;
+  function guessKind(name, have) {
+    const n = ' ' + name.replace(/\.[^.]+$/, '').replace(/[^a-z0-9]+/gi, ' ').toLowerCase() + ' ';
+    if (/processing|template|ledger review/.test(n)) return 'all';
+    if (/ aged pay| payables? | creditors? | bills? | ap /.test(n)) return 'ap';
+    if (/ aged rec| receivables? | debtors? | invoices? | ar /.test(n)) return 'ar';
+    if (/ chart of acc| coa | trial bal/.test(n)) return 'other';
+    if (/ account trans| ledger | gl | transactions? | nominal /.test(n)) return 'gl';
+    if (/\.xls[xm]?$/i.test(name)) return have.some((k) => k === 'gl' || k === 'all') ? 'other' : 'all';
+    return 'gl';
+  }
+  // phone photos are 3-5 MB each: send a smaller copy that is still sharp enough to read
+  async function shrinkImage(f) {
+    if (!/\.(png|jpe?g|webp|bmp)$/i.test(f.name) || f.size < 700 * 1024) return f;
+    try {
+      const b = await createImageBitmap(f), k = Math.min(1, 1800 / Math.min(b.width, b.height)); const c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height);
+      const out = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85)); return out && out.size < f.size ? new File([out], f.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }) : f;
+    } catch (e) { return f; }
+  }
+  async function chooseFiles(files, kind) {
+    const up = S.upload = S.upload || { items: [] }; const bad = files.filter((f) => !OK_FILE.test(f.name));
+    if (bad.length) toast(`${bad.map((f) => f.name).join(', ')}: use Excel, CSV, PDF or an image`, 6000);
+    $('#upRun').disabled = true;
+    for (const f of files.filter((x) => OK_FILE.test(x.name)).sort((a, b) => a.name.localeCompare(b.name, 'en-GB', { numeric: true }))) {
+      const key = f.name + '|' + f.size; if (up.items.some((x) => x.key === key)) continue;
+      const it = { key, file: f, kind: kind || guessKind(f.name, up.items.map((x) => x.kind)) }; up.items.push(it); it.file = await shrinkImage(f);
+    }
+    if (S.upload === up) renderUpload();
+  }
+  function renderUpload() {
+    const items = (S.upload && S.upload.items) || [], total = items.reduce((n, x) => n + x.file.size, 0), has = (k) => items.some((x) => x.kind === k);
+    $('#upSlots').innerHTML = KINDS.filter(([k]) => k !== 'other' || has(k)).map(([k, t, h]) => `<section class="slot${has(k) ? ' has' : ''}${k === 'other' ? ' wide' : ''}" data-slot="${k}"><header><b>${t}</b><button class="link" data-add="${k}" aria-label="Add files to ${t}">Add</button></header><p>${h}</p>${has(k) ? `<ul class="filelist">${items.map((x, i) => (x.kind !== k ? '' : `<li><span title="${esc(x.file.name)}">${esc(x.file.name)}</span><small>${kb(x.file.size)}</small><select data-kind="${i}" aria-label="What ${esc(x.file.name)} is">${KINDS.map(([v, l]) => `<option value="${v}"${v === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="link" data-rm="${i}">Remove</button></li>`)).join('')}</ul>` : ''}</section>`).join('');
+    const named = items.find((x) => !IMAGE.test(x.file.name) && (x.kind === 'gl' || x.kind === 'all'));
+    if (!$('#upClient').value.trim() || $('#upClient').dataset.auto === '1') { $('#upClient').value = named ? guessClient(named.file.name) : ''; $('#upClient').dataset.auto = '1'; }
     renderKeep('up');
-    const warn = [];
-    if (total > maxMb() * 1024 * 1024) warn.push(`These files are ${kb(total)} – the limit is ${maxMb()} MB. Save as .xlsx (smaller than .csv) or send only the GL.`);
+    const main = has('gl') || has('all'), big = total > maxMb() * 1024 * 1024, warn = [];
+    if (items.length && !main) warn.push('Add the general ledger too – the review cannot run without it.');
+    if (main && !has('all') && !(has('ap') && has('ar'))) warn.push(`No ${[!has('ap') && 'unpaid bills (AP)', !has('ar') && 'unpaid invoices (AR)'].filter(Boolean).join(' or ')} file yet. You can still send it, but the checks that need it only run if it is a sheet in the ledger file.`);
+    if (big) warn.push(`These files are ${kb(total)} – the limit is ${maxMb()} MB. Save spreadsheets as .xlsx (smaller than .csv), or use an Excel or PDF export instead of photos.`);
     if (!S.cfg.claudeEnabled) warn.push(`Claude is not set up for ${S.cfg.user || 'this login'} yet – the site owner needs to add this login’s scheduled-task token (${S.cfg.keyName || 'ROUTINE_TOKEN_…'}) and Fire URL in the site’s environment variables.`);
     $('#upWarn').hidden = !warn.length; $('#upWarn').textContent = warn.join(' ');
-    $('#upInfo').hidden = !fs.length; $('#upRun').disabled = !fs.length || total > maxMb() * 1024 * 1024 || !S.cfg.claudeEnabled;
+    $('#upInfo').hidden = !items.length; $('#upRun').disabled = !main || big || !S.cfg.claudeEnabled;
   }
-  $('#upFiles').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b || !S.upload) return; const fs = S.upload.files.filter((_, i) => i !== +b.dataset.rm); S.upload = null; if (fs.length) chooseFiles(fs); else openUpload(); });
+  const slots = $('#upSlots'), slotOf = (e) => e.target.closest('[data-slot]');
+  slots.addEventListener('click', (e) => {
+    const add = e.target.closest('[data-add]'), rm = e.target.closest('[data-rm]');
+    if (add) { S.upKind = add.dataset.add; $('#file').click(); } else if (rm && S.upload) { S.upload.items.splice(+rm.dataset.rm, 1); renderUpload(); }
+  });
+  slots.addEventListener('change', (e) => { const i = e.target.dataset.kind; if (i === undefined || !S.upload) return; S.upload.items[+i].kind = e.target.value; renderUpload(); });
+  ['dragenter', 'dragover'].forEach((t) => slots.addEventListener(t, (e) => { e.preventDefault(); const s = slotOf(e); if (s) s.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => slots.addEventListener(t, (e) => { e.preventDefault(); const s = slotOf(e); if (s) s.classList.remove('over'); }));
+  slots.addEventListener('drop', (e) => { const s = slotOf(e); if (e.dataTransfer.files.length) chooseFiles([...e.dataTransfer.files], s ? s.dataset.slot : ''); });
   $('#upClient').addEventListener('input', () => { $('#upClient').dataset.auto = '0'; });
-  const guessClient = (name) => name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/\b(gl|general ledger|account transactions|ledger|export|fy\d*|\d{4})\b/gi, '').replace(/\s+/g, ' ').trim() || '';
+  const guessClient = (name) => name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/\b(gl|general ledger|account transactions|ledger|export|fy\d*|\d{4}|transactions?)\b/gi, '').replace(/\s+/g, ' ').trim() || '';
   $('#upRun').addEventListener('click', async () => {
-    if (!S.upload || !S.upload.files.length) return;
+    if (!S.upload || !S.upload.items.length) return;
     const s = $('#upStart').value, e = $('#upEnd').value; if (s && e && s > e) { toast('The financial year start is after its end'); return; }
     $('#upRun').disabled = true; $('#upRun').textContent = 'Sending…';
-    const ok = await sendToClaude(S.upload.files, { ...runOptions('up'), client: $('#upClient').value.trim(), fyStart: s, fyEnd: e, note: $('#upNote').value.trim() });
-    $('#upRun').textContent = 'Send to Claude'; $('#upRun').disabled = false;
+    const ok = await sendToClaude(S.upload.items.map((x) => x.file), { ...runOptions('up'), kinds: JSON.stringify(S.upload.items.map((x) => x.kind)), client: $('#upClient').value.trim(), fyStart: s, fyEnd: e, note: $('#upNote').value.trim() });
+    $('#upRun').textContent = 'Send to Agent'; $('#upRun').disabled = false;
     if (ok) $('#uploadModal').hidden = true;
   });
   $('#demoBtn').addEventListener('click', async () => {
     const res = await fetch('demo/Demo-Trading-Ltd-GL.xlsx'); const blob = await res.blob();
-    openUpload(); chooseFiles([new File([blob], 'Demo-Trading-Ltd-GL.xlsx')]); $('#upClient').value = 'Demo Trading Ltd (demo data)'; $('#upClient').dataset.auto = '0';
+    openUpload(); await chooseFiles([new File([blob], 'Demo-Trading-Ltd-GL.xlsx')], 'all'); $('#upClient').value = 'Demo Trading Ltd (demo data)'; $('#upClient').dataset.auto = '0';
   });
 
   /* ---------------- delete data for a period (or the whole review) ---------------- */

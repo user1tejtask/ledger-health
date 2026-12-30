@@ -11,7 +11,7 @@ import { runText, xeroRunText, clientsRunText, isUuid } from '../lib/runtext.mjs
 // /api/review-progress and posts ledger_review.json to /api/review-callback (all with a token for this job only).
 const MAX_BYTES = maxMb() * 1024 * 1024;
 const MAX_TEXT = 65536;              // the trigger API's limit for the run text
-const OK_EXT = /\.(xlsx|xlsm|xls|csv|tsv|txt|json|xml|pdf)$/i;
+const OK_EXT = /\.(xlsx|xlsm|xls|csv|tsv|txt|json|xml|pdf|png|jpe?g|webp|gif|bmp|tiff?|heic|heif)$/i;
 
 export default async (req) => {
   const s = await verify(req); if (!s) return json({ error: 'Sign in first' }, 401);
@@ -52,10 +52,13 @@ export default async (req) => {
     files = form.getAll('files').filter((f) => f && typeof f.arrayBuffer === 'function' && f.size > 0);
     if (!files.length) return json({ error: 'No file received' }, 400);
     const total = files.reduce((n, f) => n + f.size, 0);
-    if (total > MAX_BYTES) return json({ error: `The files are ${(total / 1048576).toFixed(1)} MB – the limit is ${maxMb()} MB. Save the ledger as .xlsx (smaller than .csv) or upload fewer sheets.` }, 413);
-    const bad = files.find((f) => !OK_EXT.test(f.name || '')); if (bad) return json({ error: `${bad.name}: upload Excel, CSV or PDF ledger reports` }, 400);
+    if (total > MAX_BYTES) return json({ error: `The files are ${(total / 1048576).toFixed(1)} MB – the limit is ${maxMb()} MB. Save the ledger as .xlsx (smaller than .csv) or upload fewer files.` }, 413);
+    let kinds = []; try { kinds = JSON.parse(String(form.get('kinds') || '[]')); } catch (e) { /* older page: no labels */ }
+    const kindOf = (i) => (Array.isArray(kinds) && ['gl', 'ap', 'ar', 'all', 'other'].includes(kinds[i]) ? kinds[i] : '');
+    if (files.every((_, i) => ['ap', 'ar', 'other'].includes(kindOf(i)))) return json({ error: 'Add the general ledger too – the review cannot run without it' }, 400);
+    const bad = files.find((f) => !OK_EXT.test(f.name || '')); if (bad) return json({ error: `${bad.name}: upload Excel, CSV, PDF or image files` }, 400);
     job = { id, user: s.u, kind: 'review', source: 'files', status: 'sent', stage: 'starting', client: String(form.get('client') || '').slice(0, 120).trim(), fyStart, fyEnd, periodStart, periodEnd, previousId, note,
-      files: files.map((f) => ({ name: f.name, size: f.size, type: f.type || '' })), taskId: c.taskId, createdAt: now, events: [{ at: now, text: 'Ledger received – starting your Claude task' }] };
+      files: files.map((f, i) => ({ name: f.name, size: f.size, type: f.type || '', kind: kindOf(i) })), taskId: c.taskId, createdAt: now, events: [{ at: now, text: 'Ledger received – starting your Claude task' }] };
     for (let n = 0; n < files.length; n++) await saveUpload(s.u, id, n, await files[n].arrayBuffer());
     await saveJob(s.u, id, job);
     text = runText({ id, user: s.u, site, token: await runToken(s.u, id), job });
