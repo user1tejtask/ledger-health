@@ -50,7 +50,7 @@
     (c.warnings || []).forEach((w) => rows.push(['Warning', w]));
     if (c.headline) rows.push(['Claude summary', c.headline]);
     (c.keyPoints || []).forEach((k, i) => rows.push([i ? '' : 'Key points', k]));
-    if (r.edited) rows.push(['Edited here after the review', `${r.edited.count} change(s) – send to Claude again to refresh findings`]);
+    if (r.edited) rows.push(['Edited here after the review', `${r.edited.count} change(s) – use Review again to refresh findings`]);
     (r.deletions || []).forEach((d) => rows.push(['Data deleted ' + ukd(String(d.at).slice(0, 10)), `${d.from ? ukd(d.from) : 'start'} to ${d.to ? ukd(d.to) : 'end'}: ${d.gl} GL lines${d.ar ? `, ${d.ar} AR` : ''}${d.ap ? `, ${d.ap} AP` : ''}`]));
     return { rows, head, countEnd, details, sev, cols: 6 };
   };

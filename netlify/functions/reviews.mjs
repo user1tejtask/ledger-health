@@ -33,7 +33,7 @@ async function deleteCompany(user, login, client, extra) {
   const company = folderName(client); const index = await readIndex(user, company);
   const mine = index.filter((e) => e.client === client), rest = index.filter((e) => e.client !== client); const ids = [...new Set([...mine.map((e) => e.id), ...extra])];
   const runs = await companyRuns(login, client, ids);
-  if (runs.some((r) => r.running)) return json({ error: `Claude is reviewing ${client} now. Wait until that review has finished, then delete` }, 409);
+  if (runs.some((r) => r.running)) return json({ error: `Agent is reviewing ${client} now. Wait until that review has finished, then delete` }, 409);
   await markDeleted(user, ids); await removeRuns(login, runs);
   const { blobs } = rest.length ? { blobs: mine.map((e) => ({ key: `${user}/${company}/${e.file}` })) } : await store().list({ prefix: `${user}/${company}/` });
   for (const b of blobs) if (!b.key.endsWith('/' + INDEX)) await store().delete(b.key);

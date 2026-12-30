@@ -313,18 +313,15 @@ html.boot-ov #waiting,html.boot-co #waiting{display:none!important}
 
 /* upload: one tile per report */
 #drop{padding:16px!important;margin-bottom:10px}
-.slots{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 18px 14px;padding:0!important}
-.slot{border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
-.slot.over{border-color:var(--blue);background:var(--blue-l)}
-.slot.has{border-color:var(--blue)}
-.slot.wide{grid-column:1/-1}
-.slot header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0;border:0}
-.slot p{margin:2px 0 0;font-size:12.5px;color:var(--mute)}
-.slot .filelist{margin:8px 0 0}
-.slot .filelist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;font-size:13px}
-.slot .filelist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.slot .filelist select{font-size:12px;padding:2px 4px;min-width:0;width:100%}
-@media(max-width:640px){.slots{grid-template-columns:1fr}}
+.drop.filedrop{cursor:pointer}
+.drop.filedrop:hover{border-color:var(--blue)}
+.drop.slim{padding:14px 16px!important}
+.drop.slim .fine{display:none}
+.upfiles{padding:0 18px!important}
+.upfiles .fine{margin:0 0 6px;font-style:normal}
+.upfiles .filelist{max-height:210px;overflow:auto}
+.upfiles .filelist li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline}
+.upfiles .filelist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* delete a company in the reviews list */
 .dropdown h4.co{display:flex;justify-content:space-between;align-items:center;gap:10px}

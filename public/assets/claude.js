@@ -41,7 +41,7 @@
   // severity as written by the Agent, case and common synonyms tolerated (never silently turns a High into a Medium)
   const sevName = (v) => { const t = String(v || '').trim().toLowerCase(); return ['high', 'critical', 'severe', 'major'].includes(t) ? 'High' : ['low', 'minor', 'info', 'informational'].includes(t) ? 'Low' : 'Medium'; };
   LH.reviewFromClaude = function (r, job) {
-    if (!r || !Array.isArray(r.gl)) throw new Error('Claude’s result has no ledger lines');
+    if (!r || !Array.isArray(r.gl)) throw new Error('Agent’s result has no ledger lines');
     const flags = {}; const seen = new Set(); let max = 0;
     const gl = r.gl.map((row, i) => {
       const x = Array.isArray(row) ? row : [];

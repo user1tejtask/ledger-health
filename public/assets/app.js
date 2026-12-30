@@ -29,7 +29,7 @@
     for (let m = 0; m < 12; m++) { const a = new Date(st.getFullYear(), st.getMonth() + m, 1), b = new Date(st.getFullYear(), st.getMonth() + m + 1, 0); opts.push([`${iso(a)}|${iso(b)}`, `${MON[a.getMonth()]} ${a.getFullYear()}`]); }
     const cur = `${S.period.start}|${S.period.end}`;
     sel.innerHTML = opts.map(([v, t]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('');
-    if (!opts.some(([v]) => v === cur)) { sel.selectedIndex = 0; [S.period.start, S.period.end] = opts[0][0].split('|'); }
+    if (!opts.some(([v]) => v === cur)) { sel.selectedIndex = 0;[S.period.start, S.period.end] = opts[0][0].split('|'); }
   }
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   $('#period').addEventListener('change', (e) => { [S.period.start, S.period.end] = e.target.value.split('|'); renderAll(); });
@@ -66,9 +66,9 @@
     if (S.view === 'overview') renderOverview();
     $('#reviewsLabel').textContent = S.R ? `Review ${ukd(S.R.createdAt)}` : 'Ledger reviews';
     const byClient = {}; S.list.forEach((m) => (byClient[m.client] = byClient[m.client] || []).push(m));
-    const running = S.jobs.length ? '<h4>Claude is reviewing</h4>' + S.jobs.map((j) => `<button class="rv" data-job="${esc(j.id)}"><b>${esc(j.client || j.files.join(', '))}</b><span class="sc"><span class="spin"></span></span><small>${j.failed ? 'Failed – click for details' : 'Sent ' + esc(new Date(j.startedAt).toLocaleString('en-GB'))} · ${esc(j.files.join(', '))}</small></button>`).join('') : '';
+    const running = S.jobs.length ? '<h4>Agent is reviewing</h4>' + S.jobs.map((j) => `<button class="rv" data-job="${esc(j.id)}"><b>${esc(j.client || j.files.join(', '))}</b><span class="sc"><span class="spin"></span></span><small>${j.failed ? 'Failed – click for details' : 'Sent ' + esc(new Date(j.startedAt).toLocaleString('en-GB'))} · ${esc(j.files.join(', '))}</small></button>`).join('') : '';
     $('#reviewsList').innerHTML = running + (Object.keys(byClient).length ? Object.entries(byClient).map(([c, ms]) => `<h4 class="co"><span>${esc(c)}</span>${ms.some((m) => !m.shared) ? `<button class="codel" data-delco="${esc(c)}" aria-label="Delete all reviews of ${esc(c)}">Delete</button>` : ''}</h4>` + ms.map((m) =>
-      `<button class="rv${S.R && S.R.id === m.id ? ' on' : ''}" data-id="${esc(m.id)}"><b>FY ${esc(ukd(m.fyStart))} – ${esc(ukd(m.fyEnd))}</b><span class="sc">${esc(m.score)}<small> /100</small></span><small>Reviewed ${esc(ukd(m.createdAt))} · ${esc(m.lines)} lines · ${m.mode === 'changes' ? 'changes only' : 'full year'} · ${m.claude === 'done' ? 'reviewed by Claude' : 'not reviewed'}${m.shared ? ' · shared' : ''}</small></button>`).join('')).join('')
+      `<button class="rv${S.R && S.R.id === m.id ? ' on' : ''}" data-id="${esc(m.id)}"><b>FY ${esc(ukd(m.fyStart))} – ${esc(ukd(m.fyEnd))}</b><span class="sc">${esc(m.score)}<small> /100</small></span><small>Reviewed ${esc(ukd(m.createdAt))} · ${esc(m.lines)} lines · ${m.mode === 'changes' ? 'changes only' : 'full year'} · ${m.claude === 'done' ? 'reviewed by Agent' : 'not reviewed'}${m.shared ? ' · shared' : ''}</small></button>`).join('')).join('')
       : (running ? '' : '<h4>No reviews yet</h4>')) + `<p class="store-note${LH.store.online() ? '' : ' bad'}">${LH.store.online() ? `Saved on the server in <b>${esc(S.cfg.user || '')}/${S.R ? esc(S.R.client) + '/' : '&lt;company&gt;/'}</b> – the same on every computer you sign in on` : 'Server storage unavailable – changes are kept in this browser and sent when it is back'}</p><div class="acts"><button class="btn small" id="impBtn">Import reviews (.json)</button><button class="btn small" id="expAllBtn">Export all (.json)</button>${S.R ? '<button class="btn small no" id="delBtn">Delete data…</button>' : ''}</div>`;
   }
   // fetch the list again when the menu opens, so reviews saved on other computers appear
@@ -100,13 +100,15 @@
     $('#linesN').textContent = has ? S.R.gl.filter((g) => inPeriod(g.date)).length.toLocaleString('en-GB') : '0';
     const c = has ? S.R.claude || {} : {};
     // once reviewed, the date, run time and warnings are not shown here; the warnings are in the Excel download
-    $('#claudeText').hidden = has && c.status === 'done'; $('#claudeText').textContent = has ? 'Not reviewed by Claude' : 'Claude review: upload a ledger to start';
-    $('#claudeBtn').disabled = !has || !S.cfg.claudeEnabled; $('#claudeBtn').textContent = S.R && S.R.edited ? 'Review edited ledger again' : 'Review Again';
+    $('#claudeText').hidden = has && c.status === 'done'; $('#claudeText').textContent = has ? 'Not reviewed by Agent' : 'Agent review: upload a ledger to start';
+    $('#claudeBtn').disabled = !has || !S.cfg.claudeEnabled; $('#claudeBtn').textContent = S.R && S.R.edited ? 'Review edited ledger' : 'Review again';
   }
   function renderTiles() {
     const sc = S.R ? LH.score(periodFindings()) : null;
-    $('#tiles').innerHTML = AREAS.map((a) => { const x = sc ? sc.areas.find((y) => y.area === a) : { score: 0, findings: 0 }; const short = a.replace(/^\d+\.\s*/, '');
-      return `<button class="tile" data-a="${esc(a)}" aria-pressed="${S.area === a}"><h3>${esc(short)}</h3><div class="n">${sc ? x.score : '–'} <small>/100</small></div><div class="bar"><i style="width:${sc ? x.score : 0}%;background:${barColour(x.score)}"></i></div><div class="f" style="color:${x.findings ? barColour(x.score) : 'var(--mute)'}">${x.findings} finding${x.findings === 1 ? '' : 's'}</div></button>`; }).join('');
+    $('#tiles').innerHTML = AREAS.map((a) => {
+      const x = sc ? sc.areas.find((y) => y.area === a) : { score: 0, findings: 0 }; const short = a.replace(/^\d+\.\s*/, '');
+      return `<button class="tile" data-a="${esc(a)}" aria-pressed="${S.area === a}"><h3>${esc(short)}</h3><div class="n">${sc ? x.score : '–'} <small>/100</small></div><div class="bar"><i style="width:${sc ? x.score : 0}%;background:${barColour(x.score)}"></i></div><div class="f" style="color:${x.findings ? barColour(x.score) : 'var(--mute)'}">${x.findings} finding${x.findings === 1 ? '' : 's'}</div></button>`;
+    }).join('');
   }
   $('#tiles').addEventListener('click', (e) => { const t = e.target.closest('.tile'); if (!t || !S.R) return; S.area = S.area === t.dataset.a ? '' : t.dataset.a; $('#fArea').value = S.area; setTab('findings'); renderTiles(); updateFilterCount(); });
 
@@ -176,7 +178,7 @@
   const YESNO = (v) => (/^y(es)?$/i.test(cellStr(v)) ? 'Yes' : '');
   async function onEdit(key, values) {
     const R = S.R; if (!R) return;
-    let changed = 0, data = 0, statusMoved = 0; // data = ledger figures changed (Claude's findings may be out of date)
+    let changed = 0, data = 0, statusMoved = 0; // data = ledger figures changed (Agent's findings may be out of date)
     if (key === 'gl') {
       R.flags = R.flags || {}; R.glUserNotes = R.glUserNotes || {}; R.glNotes = R.glNotes || {};
       const bySr = new Map(R.gl.map((g) => [g.sr, g])); const seen = new Set(); let max = R.gl.reduce((m, g) => Math.max(m, g.sr), 0);
@@ -200,14 +202,18 @@
       if (gone.length) { const gs = new Set(gone); R.gl = R.gl.filter((g) => !gs.has(g.sr)); gone.forEach((sr) => { delete R.flags[sr]; delete R.glUserNotes[sr]; }); changed += gone.length; data += gone.length; S.shown.gl = S.shown.gl.filter((sr) => !gs.has(sr)); }
     } else if (key === 'ar' || key === 'ap') {
       const isAr = key === 'ar'; const fk = key + 'Flags'; const items = [], flags = [];
-      for (let i = 2; i < values.length; i++) { const r = values[i] || []; if (blankRow(r, 0, isAr ? 8 : 7)) continue;
+      for (let i = 2; i < values.length; i++) {
+        const r = values[i] || []; if (blankRow(r, 0, isAr ? 8 : 7)) continue;
         items.push(isAr ? { contact: cellStr(r[0]), invoiceDate: cellDate(r[1]), dueDate: cellDate(r[2]) || cellDate(r[1]), invoiceNumber: cellStr(r[3]), invoiceReference: cellStr(r[4]), total: cellNum(r[5]) }
           : { contact: cellStr(r[0]), invoiceDate: cellDate(r[1]), dueDate: cellDate(r[2]) || cellDate(r[1]), invoiceReference: cellStr(r[3]), total: cellNum(r[4]) });
-        flags.push({ amt: YESNO(r[isAr ? 6 : 5]), ref: YESNO(r[isAr ? 7 : 6]) }); }
+        flags.push({ amt: YESNO(r[isAr ? 6 : 5]), ref: YESNO(r[isAr ? 7 : 6]) });
+      }
       const before = JSON.stringify([R[key], R[fk]]); const beforeData = JSON.stringify(R[key]);
       if (S.shown[key + 'All']) { R[key] = items; R[fk] = flags; }
-      else { const idx = S.shown[key] || []; const keepI = R[key].map((_, i) => i).filter((i) => !idx.includes(i));
-        R[fk] = [...keepI.map((i) => (R[fk] || [])[i] || {}), ...flags]; R[key] = [...keepI.map((i) => R[key][i]), ...items]; }
+      else {
+        const idx = S.shown[key] || []; const keepI = R[key].map((_, i) => i).filter((i) => !idx.includes(i));
+        R[fk] = [...keepI.map((i) => (R[fk] || [])[i] || {}), ...flags]; R[key] = [...keepI.map((i) => R[key][i]), ...items];
+      }
       if (JSON.stringify([R[key], R[fk]]) !== before) { changed = 1; if (JSON.stringify(R[key]) !== beforeData) data = 1; }
     } else if (key === 'findings') {
       const byId = new Map(R.findings.map((f) => [f.id, f]));
@@ -234,16 +240,16 @@
     toast(key === 'findings' ? (statusMoved ? 'Status updated – score updated' : 'Finding changes saved – score updated') : `Saved ${key.toUpperCase()} changes`);
   }
   function renderEditBar() {
-    $('#claudeBtn').textContent = S.R && S.R.edited ? 'Send edited ledger to Claude' : 'Send to Claude again';
+    $('#claudeBtn').textContent = S.R && S.R.edited ? 'Review edited ledger' : 'Review again';
     const b = $('#editBar'); const e = S.R && S.R.edited; if (!e) { b.hidden = true; return; }
-    b.hidden = false; $('#editText').textContent = `Ledger data edited here (${e.count} change${e.count === 1 ? '' : 's'}, saved ${new Date(e.at).toLocaleString('en-GB')}). Findings and scores still reflect the data before the edits – send the edited ledger to Claude to review it again.`;
+    b.hidden = false; $('#editText').textContent = `Ledger data edited here (${e.count} change${e.count === 1 ? '' : 's'}, saved ${new Date(e.at).toLocaleString('en-GB')}). Findings and scores still reflect the data before the edits – send the edited ledger to Agent to review it again.`;
   }
   $('#rerunBtn').addEventListener('click', () => resend());
   // Edited here: the edited ledger goes back. Otherwise ask for the new ledger data (Xero or a fresh export) - the saved lines are already reviewed.
   $('#claudeBtn').addEventListener('click', () => { const R = S.R; if (!R) return; if (R.edited) resend(); else if (R.xero) openXero(R); else openUpload(R); });
   async function resend() {
     if (!S.R) return; LH.sheetFlush();
-    if (!S.cfg.claudeEnabled) { toast(`Claude is not set up for ${S.cfg.user || 'this login'} yet`); return; }
+    if (!S.cfg.claudeEnabled) { toast(`Agent is not set up for ${S.cfg.user || 'this login'} yet`); return; }
     const R = S.R; const file = LH.workbookFile(R);
     const e = LH.earlierReview(S.list, R.client, R.fyStart, R.fyEnd);
     await sendToClaude([file], { kinds: '["all"]', previousId: e ? e.id : '', keep: true, client: R.client, fyStart: R.fyStart, fyEnd: R.fyEnd, note: `This is the Ledger Health reviewed workbook for ${R.client}, sent again${R.edited ? ' after the reviewer edited the ledger' : ''}. Take the ledger lines from the gl sheet; its flag, Finding IDs and Review Note columns and the Review Findings sheet are from the earlier review, not ledger data; ar and ap sheets have the open items.` });
@@ -259,8 +265,8 @@
       <p class="fine" style="margin:4px 0 10px">${R.xero.shortCode ? '' : `Make sure <b>${esc(R.xero.orgName)}</b> is the organisation open in Xero first.`}</p>`;
   }
   // minimised: a thin strip on the right that stays put while cells are selected, until it is opened again (remembered)
-  const minKey = 'lh:panelMin'; try { S.panelMin = localStorage.getItem(minKey) === '1'; } catch {}
-  function setPanelMin(on) { S.panelMin = on; try { localStorage.setItem(minKey, on ? '1' : '0'); } catch {} renderPanel(); }
+  const minKey = 'lh:panelMin'; try { S.panelMin = localStorage.getItem(minKey) === '1'; } catch { }
+  function setPanelMin(on) { S.panelMin = on; try { localStorage.setItem(minKey, on ? '1' : '0'); } catch { } renderPanel(); }
   function renderPanel() {
     const p = $('#panel'); const f = S.R && S.sel ? S.R.findings.find((x) => x.id === S.sel) : null;
     const min = !!(S.panelMin && S.R); p.classList.toggle('min', min);
@@ -272,13 +278,13 @@
       <h4>${esc(f.test)}</h4><p class="who">${esc(f.contact || f.account || '')}</p>
       <div class="stats"><div><span>Amount</span><b>${esc(gbp(f.amount))}</b></div><div><span>Affected GL lines</span><b>${esc(f.lineCount || f.srNos.length)}</b></div></div>
       <dl><dt>Area · Category</dt><dd>${esc(f.area)} · ${esc(f.category)}</dd>${f.account ? `<dt>Account</dt><dd>${esc(f.account)}</dd>` : ''}${f.date ? `<dt>Date</dt><dd>${esc(ukd(f.date))}</dd>` : ''}
-      ${f.addedOn ? `<dt>First raised</dt><dd>${esc(ukd(f.addedOn))}${S.R.continued && S.R.continued.added.includes(f.id) ? ' <span class="verdict">New in this review</span>' : ''}</dd>` : ''}<dt>Detail</dt><dd>${esc(f.detail)}</dd>${f.note ? `<dt>Claude's note</dt><dd>${esc(f.note)}</dd>` : ''}<dt>Status</dt><dd><span class="verdict">${esc(st)}</span> ${f.source === 'claude' ? '<span class="verdict">Found by Claude</span>' : `<span class="verdict">Standard test${f.verdict !== 'Unreviewed' ? ' · Claude: ' + esc(f.verdict) : ''}</span>`}${f.carried ? ' <span class="verdict">carried from last review</span>' : ''}</dd></dl>
+      ${f.addedOn ? `<dt>First raised</dt><dd>${esc(ukd(f.addedOn))}${S.R.continued && S.R.continued.added.includes(f.id) ? ' <span class="verdict">New in this review</span>' : ''}</dd>` : ''}<dt>Detail</dt><dd>${esc(f.detail)}</dd>${f.note ? `<dt>Agent's note</dt><dd>${esc(f.note)}</dd>` : ''}<dt>Status</dt><dd><span class="verdict">${esc(st)}</span> ${f.source === 'claude' ? '<span class="verdict">Found by Agent</span>' : `<span class="verdict">Standard test${f.verdict !== 'Unreviewed' ? ' · Agent: ' + esc(f.verdict) : ''}</span>`}${f.carried ? ' <span class="verdict">carried from last review</span>' : ''}</dd></dl>
       ${xeroPanel(f)}
       <dt style="font-size:12px;color:var(--mute)">Suggested action</dt><div class="suggest">${esc(f.action)}</div>
       <h4 style="font-size:14px">Reviewer actions</h4>
       <div class="acts">${st === 'Open' ? '<button class="btn ok" data-s="Fixed">✓ Fixed</button><button class="btn no" data-s="Declined">✕ Decline</button><button class="btn park" data-s="Parked" title="Skip this finding for the next 30 days">⏸ Park 30 days</button>'
         : `<span class="verdict st-${esc(st)}">${st === 'Fixed' ? '✓ Fixed' : st === 'Parked' ? `⏸ Parked until ${esc(ukd(f.parkedUntil))}` : '✕ Declined'}</span><button class="btn small" data-s="Open">Undo – back to open</button>`}</div>
-      <div class="acts" style="margin-top:12px">${f.srNos.length ? `<button class="btn small" id="pLines">Highlight the ${f.srNos.length} linked GL line${f.srNos.length === 1 ? '' : 's'}</button><button class="btn small" id="pOnly">Show only these</button>` : ''}<button class="btn small" id="pCopy">Copy for Claude</button></div>
+      <div class="acts" style="margin-top:12px">${f.srNos.length ? `<button class="btn small" id="pLines">Highlight the ${f.srNos.length} linked GL line${f.srNos.length === 1 ? '' : 's'}</button><button class="btn small" id="pOnly">Show only these</button>` : ''}<button class="btn small" id="pCopy">Copy for Agent</button></div>
       ${f.changedLines ? `<div class="info"><b>Lines changed since the last review</b><div class="mono">${esc(f.changedLines.slice(0, 30).map((g) => `${ukd(g.date)}  ${g.contact || g.description}  ${gbp(g.net)}  ${g.account}`).join('\n'))}</div></div>` : ''}
       <div class="info">Fixed, declined and parked findings are filtered out of the sheet and no longer count in the score – see them with the filter on the Status heading. A parked finding comes back as Open after 30 days. Notes can be typed in the sheet's Reviewer note column.</div>`;
   }
@@ -291,9 +297,11 @@
     if (e.target.closest('#pNoteBtn')) { const t = $('#pNote'); t.hidden = false; t.focus(); return; }
     if (e.target.closest('#pLines')) { highlightLines(f); return; }
     if (e.target.closest('#pOnly')) { highlightLines(f, true); toast('Showing only the linked GL lines – clear the highlight to see all'); return; }
-    if (e.target.closest('#pCopy')) { const lines = S.R.gl.filter((g) => f.srNos.includes(g.sr)).slice(0, 40).map((g) => [g.sr, g.date, g.source, g.contact, g.description, g.reference, g.debit, g.credit, g.vat, g.account].join(' | '));
+    if (e.target.closest('#pCopy')) {
+      const lines = S.R.gl.filter((g) => f.srNos.includes(g.sr)).slice(0, 40).map((g) => [g.sr, g.date, g.source, g.contact, g.description, g.reference, g.debit, g.credit, g.vat, g.account].join(' | '));
       const text = `Ledger review finding for ${S.R.client} (FY ${S.R.fyStart} to ${S.R.fyEnd}).\n${f.id} [${f.severity}] ${f.test} – ${f.area} / ${f.category}\nDetail: ${f.detail}\nSuggested action: ${f.action}\nGL lines:\n${lines.join('\n')}\n\nAs a UK bookkeeping reviewer, explain why this matters, what to check, and the exact fix in Xero.`;
-      try { await navigator.clipboard.writeText(text); toast('Copied – paste it into Claude'); } catch { toast('Could not copy'); } }
+      try { await navigator.clipboard.writeText(text); toast('Copied – paste it into your AI chat'); } catch { toast('Could not copy'); }
+    }
   });
   $('#panel').addEventListener('change', async (e) => { if (e.target.id === 'pNote') { const f = S.R.findings.find((x) => x.id === S.sel); f.reviewerNote = e.target.value; await save(false); toast('Note saved'); } });
   async function save(rerender = true) { LH.finaliseFindings(S.R); await LH.store.save(S.R); S.list = await LH.store.list(); if (rerender) { renderTop(); renderHealth(); renderTiles(); renderSheet(); renderPanel(); } }
@@ -303,7 +311,7 @@
   async function openReview(id) {
     const r = await LH.store.get(id); if (!r) return;
     S.R = r; S.sel = null; S.linked = null; S.hl = null; S.area = ''; $('#fArea').value = ''; $('#fStatus').value = ''; updateFilterCount(); S.period = { start: r.fyStart, end: r.fyEnd };
-    try { localStorage.setItem(lastKey(), id); } catch {}
+    try { localStorage.setItem(lastKey(), id); } catch { }
     setView('company'); if (location.hash !== '#r=' + id) history.pushState(null, '', '#r=' + id);
     hideWaiting(); renderAll();
   }
@@ -400,28 +408,21 @@
   const openUpload = (R) => {
     const again = R && R.gl ? R : null; $('#upKeep').checked = true; $('#upClient').value = again ? again.client : ''; $('#upClient').dataset.auto = again ? '0' : '1'; $('#upStart').value = again ? again.fyStart : ''; $('#upEnd').value = again ? again.fyEnd : ''; $('#upPeriod').value = '';
     $('#upClients').innerHTML = [...byCompany().keys()].map((c) => `<option value="${esc(c)}"></option>`).join(''); refreshForm('up');
- S.upload = null; $('#upInfo').hidden = true; $('#upRun').disabled = true; $('#upNote').value = ''; $('#upWarn').hidden = true; $('#file').value = ''; $('#upMax').textContent = maxMb(); renderUpload(); $('#uploadModal').hidden = false; };
+    S.upload = null; $('#upInfo').hidden = true; $('#upRun').disabled = true; $('#upNote').value = ''; $('#upWarn').hidden = true; $('#file').value = ''; $('#upMax').textContent = maxMb(); renderUpload(); $('#uploadModal').hidden = false;
+  };
   $('#uploadBtn').addEventListener('click', () => openUpload()); $('#emptyUpload').addEventListener('click', () => openUpload());
-  $('#pickFile').addEventListener('click', () => { S.upKind = ''; $('#file').click(); });
-  $('#file').addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) chooseFiles(fs, S.upKind); });
-  const drop = $('#drop');
-  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
-  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', (e) => e.dataTransfer.files.length && chooseFiles([...e.dataTransfer.files]));
+  $('#file').addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) chooseFiles(fs); });
+  // the whole area opens the file picker; files can be dropped anywhere on the window
+  const drop = $('#drop'), upBox = $('#uploadModal');
+  drop.addEventListener('click', (e) => { if (e.target.id !== 'file') $('#file').click(); });
+  ['dragenter', 'dragover'].forEach((t) => upBox.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => upBox.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+  upBox.addEventListener('drop', (e) => e.dataTransfer.files.length && chooseFiles([...e.dataTransfer.files]));
   const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
-  // what each file is: sent with the upload, so Claude knows which report it is reading
-  const KINDS = [['gl', 'General ledger (GL)', 'Account Transactions for the whole period. Needed.'], ['ap', 'Unpaid bills (AP)', 'Aged Payables Detail as at the period end.'], ['ar', 'Unpaid invoices (AR)', 'Aged Receivables Detail as at the same date.'], ['all', 'One file with everything', 'An Excel file with GL, AP and AR as sheets.'], ['other', 'Other', 'For example a chart of accounts.']];
+  // nobody sorts the files: the task works out from the contents which is the GL, AP or AR (SKILL.md step 1).
+  // The name is only used here, to notice an upload that is plainly just the aged reports.
   const IMAGE = /\.(png|jpe?g|webp|gif|bmp|tiff?|heic|heif)$/i, OK_FILE = /\.(xlsx|xlsm|xls|csv|tsv|txt|pdf|png|jpe?g|webp|gif|bmp|tiff?|heic|heif)$/i;
-  function guessKind(name, have) {
-    const n = ' ' + name.replace(/\.[^.]+$/, '').replace(/[^a-z0-9]+/gi, ' ').toLowerCase() + ' ';
-    if (/processing|template|ledger review/.test(n)) return 'all';
-    if (/ aged pay| payables? | creditors? | bills? | ap /.test(n)) return 'ap';
-    if (/ aged rec| receivables? | debtors? | invoices? | ar /.test(n)) return 'ar';
-    if (/ chart of acc| coa | trial bal/.test(n)) return 'other';
-    if (/ account trans| ledger | gl | transactions? | nominal /.test(n)) return 'gl';
-    if (/\.xls[xm]?$/i.test(name)) return have.some((k) => k === 'gl' || k === 'all') ? 'other' : 'all';
-    return 'gl';
-  }
+  const agedName = (name) => / aged (pay|rec|cred|debt)| (payables?|receivables?|creditors?|debtors?) /.test(' ' + name.replace(/[^a-z0-9]+/gi, ' ').toLowerCase() + ' ');
   // phone photos are 3-5 MB each: send a smaller copy that is still sharp enough to read
   async function shrinkImage(f) {
     if (!/\.(png|jpe?g|webp|bmp)$/i.test(f.name) || f.size < 700 * 1024) return f;
@@ -431,52 +432,48 @@
       const out = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85)); return out && out.size < f.size ? new File([out], f.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }) : f;
     } catch (e) { return f; }
   }
-  async function chooseFiles(files, kind) {
+  async function chooseFiles(files) {
     const up = S.upload = S.upload || { items: [] }; const bad = files.filter((f) => !OK_FILE.test(f.name));
     if (bad.length) toast(`${bad.map((f) => f.name).join(', ')}: use Excel, CSV, PDF or an image`, 6000);
     $('#upRun').disabled = true;
     for (const f of files.filter((x) => OK_FILE.test(x.name)).sort((a, b) => a.name.localeCompare(b.name, 'en-GB', { numeric: true }))) {
       const key = f.name + '|' + f.size; if (up.items.some((x) => x.key === key)) continue;
-      const it = { key, file: f, kind: kind || guessKind(f.name, up.items.map((x) => x.kind)) }; up.items.push(it); it.file = await shrinkImage(f);
+      const it = { key, file: f }; up.items.push(it); it.file = await shrinkImage(f);
     }
     if (S.upload === up) renderUpload();
   }
   function renderUpload() {
-    const items = (S.upload && S.upload.items) || [], total = items.reduce((n, x) => n + x.file.size, 0), has = (k) => items.some((x) => x.kind === k);
-    $('#upSlots').innerHTML = KINDS.filter(([k]) => k !== 'other' || has(k)).map(([k, t, h]) => `<section class="slot${has(k) ? ' has' : ''}${k === 'other' ? ' wide' : ''}" data-slot="${k}"><header><b>${t}</b><button class="link" data-add="${k}" aria-label="Add files to ${t}">Add</button></header><p>${h}</p>${has(k) ? `<ul class="filelist">${items.map((x, i) => (x.kind !== k ? '' : `<li><span title="${esc(x.file.name)}">${esc(x.file.name)}</span><small>${kb(x.file.size)}</small><select data-kind="${i}" aria-label="What ${esc(x.file.name)} is">${KINDS.map(([v, l]) => `<option value="${v}"${v === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="link" data-rm="${i}">Remove</button></li>`)).join('')}</ul>` : ''}</section>`).join('');
-    const named = items.find((x) => !IMAGE.test(x.file.name) && (x.kind === 'gl' || x.kind === 'all'));
-    if (!$('#upClient').value.trim() || $('#upClient').dataset.auto === '1') { $('#upClient').value = named ? guessClient(named.file.name) : ''; $('#upClient').dataset.auto = '1'; }
+    const items = (S.upload && S.upload.items) || [], total = items.reduce((n, x) => n + x.file.size, 0);
+    $('#dropTitle').textContent = items.length ? 'Add more files' : 'Drop your files here'; drop.classList.toggle('slim', !!items.length);
+    $('#upFiles').hidden = !items.length; $('#upCount').textContent = `${items.length} file${items.length === 1 ? '' : 's'} · ${kb(total)}`;
+    $('#upList').innerHTML = items.map((x, i) => `<li><span title="${esc(x.file.name)}">${esc(x.file.name)}</span><small>${kb(x.file.size)}</small><button class="link" data-rm="${i}" aria-label="Remove ${esc(x.file.name)}">Remove</button></li>`).join('');
+    const named = items.map((x) => (IMAGE.test(x.file.name) || agedName(x.file.name) ? '' : guessClient(x.file.name))).find(Boolean);
+    if (!$('#upClient').value.trim() || $('#upClient').dataset.auto === '1') { $('#upClient').value = named || ''; $('#upClient').dataset.auto = '1'; }
     renderKeep('up');
-    const main = has('gl') || has('all'), big = total > maxMb() * 1024 * 1024, warn = [];
-    if (items.length && !main) warn.push('Add the general ledger too – the review cannot run without it.');
-    if (main && !has('all') && !(has('ap') && has('ar'))) warn.push(`No ${[!has('ap') && 'unpaid bills (AP)', !has('ar') && 'unpaid invoices (AR)'].filter(Boolean).join(' or ')} file yet. You can still send it, but the checks that need it only run if it is a sheet in the ledger file.`);
+    const big = total > maxMb() * 1024 * 1024, warn = [];
+    if (items.length && items.every((x) => agedName(x.file.name))) warn.push('These look like unpaid bills or invoices only. Add the general ledger too – the review needs it.');
     if (big) warn.push(`These files are ${kb(total)} – the limit is ${maxMb()} MB. Save spreadsheets as .xlsx (smaller than .csv), or use an Excel or PDF export instead of photos.`);
-    if (!S.cfg.claudeEnabled) warn.push(`Claude is not set up for ${S.cfg.user || 'this login'} yet – the site owner needs to add this login’s scheduled-task token (${S.cfg.keyName || 'ROUTINE_TOKEN_…'}) and Fire URL in the site’s environment variables.`);
+    if (!S.cfg.claudeEnabled) warn.push(`Agent is not set up for ${S.cfg.user || 'this login'} yet – the site owner needs to add this login’s scheduled-task token (${S.cfg.keyName || 'ROUTINE_TOKEN_…'}) and Fire URL in the site’s environment variables.`);
     $('#upWarn').hidden = !warn.length; $('#upWarn').textContent = warn.join(' ');
-    $('#upInfo').hidden = !items.length; $('#upRun').disabled = !main || big || !S.cfg.claudeEnabled;
+    $('#upInfo').hidden = !items.length; $('#upRun').disabled = !items.length || big || !S.cfg.claudeEnabled;
   }
-  const slots = $('#upSlots'), slotOf = (e) => e.target.closest('[data-slot]');
-  slots.addEventListener('click', (e) => {
-    const add = e.target.closest('[data-add]'), rm = e.target.closest('[data-rm]');
-    if (add) { S.upKind = add.dataset.add; $('#file').click(); } else if (rm && S.upload) { S.upload.items.splice(+rm.dataset.rm, 1); renderUpload(); }
-  });
-  slots.addEventListener('change', (e) => { const i = e.target.dataset.kind; if (i === undefined || !S.upload) return; S.upload.items[+i].kind = e.target.value; renderUpload(); });
-  ['dragenter', 'dragover'].forEach((t) => slots.addEventListener(t, (e) => { e.preventDefault(); const s = slotOf(e); if (s) s.classList.add('over'); }));
-  ['dragleave', 'drop'].forEach((t) => slots.addEventListener(t, (e) => { e.preventDefault(); const s = slotOf(e); if (s) s.classList.remove('over'); }));
-  slots.addEventListener('drop', (e) => { const s = slotOf(e); if (e.dataTransfer.files.length) chooseFiles([...e.dataTransfer.files], s ? s.dataset.slot : ''); });
+  $('#upList').addEventListener('click', (e) => { const rm = e.target.closest('[data-rm]'); if (rm && S.upload) { S.upload.items.splice(+rm.dataset.rm, 1); renderUpload(); } });
   $('#upClient').addEventListener('input', () => { $('#upClient').dataset.auto = '0'; });
-  const guessClient = (name) => name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/\b(gl|general ledger|account transactions|ledger|export|fy\d*|\d{4}|transactions?)\b/gi, '').replace(/\s+/g, ' ').trim() || '';
+  // a name made only of words like IMG, scan or report says nothing about the client: leave it for the task to find
+  const PLAIN = /\b(img|image|photo|scan(ned)?|screenshot|whatsapp|at|pm|am|documents?|docs?|book|workbook|sheet|page|reports?|data|copy|new|final|untitled|download|all|unpaid|bills?|invoices?|ar|ap|and|detail|summary|processing|template|xero|sage|quickbooks|freeagent)\b|[\d\W_]+/gi;
+  const guessClient = (name) => { const c = clientPart(name); return c.replace(PLAIN, '') ? c : ''; };
+  const clientPart = (name) => name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/\b(gl|general ledger|account transactions|ledger|export|fy\d*|\d{4}|transactions?)\b/gi, '').replace(/\s+/g, ' ').trim() || '';
   $('#upRun').addEventListener('click', async () => {
     if (!S.upload || !S.upload.items.length) return;
     const s = $('#upStart').value, e = $('#upEnd').value; if (s && e && s > e) { toast('The financial year start is after its end'); return; }
     $('#upRun').disabled = true; $('#upRun').textContent = 'Sending…';
-    const ok = await sendToClaude(S.upload.items.map((x) => x.file), { ...runOptions('up'), kinds: JSON.stringify(S.upload.items.map((x) => x.kind)), client: $('#upClient').value.trim(), fyStart: s, fyEnd: e, note: $('#upNote').value.trim() });
+    const ok = await sendToClaude(S.upload.items.map((x) => x.file), { ...runOptions('up'), client: $('#upClient').value.trim(), fyStart: s, fyEnd: e, note: $('#upNote').value.trim() });
     $('#upRun').textContent = 'Send to Agent'; $('#upRun').disabled = false;
     if (ok) $('#uploadModal').hidden = true;
   });
   $('#demoBtn').addEventListener('click', async () => {
     const res = await fetch('demo/Demo-Trading-Ltd-GL.xlsx'); const blob = await res.blob();
-    openUpload(); await chooseFiles([new File([blob], 'Demo-Trading-Ltd-GL.xlsx')], 'all'); $('#upClient').value = 'Demo Trading Ltd (demo data)'; $('#upClient').dataset.auto = '0';
+    openUpload(); await chooseFiles([new File([blob], 'Demo-Trading-Ltd-GL.xlsx')]); $('#upClient').value = 'Demo Trading Ltd (demo data)'; $('#upClient').dataset.auto = '0';
   });
 
   /* ---------------- delete a company: every review of it, with its data ---------------- */
@@ -540,7 +537,7 @@
       Object.keys(R.flags).forEach((s) => { if (!left.has(+s)) delete R.flags[s]; });
       const tot = n.gl + n.ar + n.ap; if (tot) R.edited = { at: new Date().toISOString(), count: ((R.edited && R.edited.count) || 0) + tot };
       LH.finaliseFindings(R); await LH.store.save(R); S.list = await LH.store.list(); S.hl = null; S.sel = null; $('#delModal').hidden = true; renderAll();
-      toast(`Deleted ${n.gl.toLocaleString('en-GB')} GL lines${n.ar ? `, ${n.ar} AR` : ''}${n.ap ? `, ${n.ap} AP` : ''} from ${a ? ukd(a) : 'the start'} to ${b ? ukd(b) : 'the end'} – findings on those lines removed; send to Claude again for fresh scores`, 6000);
+      toast(`Deleted ${n.gl.toLocaleString('en-GB')} GL lines${n.ar ? `, ${n.ar} AR` : ''}${n.ap ? `, ${n.ap} AP` : ''} from ${a ? ukd(a) : 'the start'} to ${b ? ukd(b) : 'the end'} – findings on those lines removed; use Review again for fresh scores`, 6000);
     } catch (err) { console.error(err); toast('Delete failed: ' + (err.message || err), 6000); }
     delCounts();
   });
@@ -558,7 +555,7 @@
   const XC = { orgs: [], updatedAt: null, refreshing: null };
   const xKey = () => 'lh:xclients:' + (S.cfg.user || '');
   async function loadXeroClients() {
-    try { const r = await fetch('api/xero-clients', { cache: 'no-store' }); if (r.ok) { const j = await r.json(); XC.orgs = j.organisations || []; XC.updatedAt = j.updatedAt; } } catch {}
+    try { const r = await fetch('api/xero-clients', { cache: 'no-store' }); if (r.ok) { const j = await r.json(); XC.orgs = j.organisations || []; XC.updatedAt = j.updatedAt; } } catch { }
     renderXeroClients();
   }
   function renderXeroClients() {
@@ -589,7 +586,7 @@
   // A refresh being waited for: {id, at, sessionUrl}, kept so a reload carries on waiting – but never for longer than
   // XWAIT, and the user can stop waiting at any time (a list that arrives later is still saved on the server).
   const XWAIT = 12 * 60e3; let xPollT = null;
-  const saveWait = () => { try { if (XC.refreshing) localStorage.setItem(xKey(), JSON.stringify(XC.refreshing)); else localStorage.removeItem(xKey()); } catch {} };
+  const saveWait = () => { try { if (XC.refreshing) localStorage.setItem(xKey(), JSON.stringify(XC.refreshing)); else localStorage.removeItem(xKey()); } catch { } };
   const readWait = () => { try { const w = JSON.parse(localStorage.getItem(xKey()) || 'null'); return w && w.id && Date.now() - w.at < XWAIT ? w : null; } catch { return null; } };
   function endWait(msg) {
     clearTimeout(xPollT); XC.refreshing = null; saveWait();
@@ -610,7 +607,7 @@
     clearTimeout(xPollT); const w = XC.refreshing; if (!w) return;
     const runLink = w.sessionUrl ? ` <a href="${esc(w.sessionUrl)}" target="_blank" rel="noopener">Open the run ↗</a>` : '';
     let st = {}, code = 0;
-    try { const r = await fetch('api/review-status?id=' + encodeURIComponent(w.id), { cache: 'no-store' }); code = r.status; st = await r.json().catch(() => ({})); } catch {}
+    try { const r = await fetch('api/review-status?id=' + encodeURIComponent(w.id), { cache: 'no-store' }); code = r.status; st = await r.json().catch(() => ({})); } catch { }
     if (XC.refreshing !== w) return; // stopped or replaced while the request was out
     if (code === 401) { endWait('Your sign-in has expired – sign in again, then refresh.'); return; }
     if (code === 404) { endWait('That client-list request was not found – press Refresh Xero clients to ask again.'); return; }
@@ -637,7 +634,7 @@
 
   /* ---------------- Claude review jobs: send, wait, load the result ---------------- */
   const jobsKey = () => 'lh:jobs:' + (S.cfg.user || '');
-  const saveJobs = () => { try { localStorage.setItem(jobsKey(), JSON.stringify(S.jobs)); } catch {} };
+  const saveJobs = () => { try { localStorage.setItem(jobsKey(), JSON.stringify(S.jobs)); } catch { } };
   const loadJobs = () => { try { S.jobs = JSON.parse(localStorage.getItem(jobsKey()) || '[]').filter((j) => j && j.id && Date.now() - Date.parse(j.startedAt) < 36 * 3600e3); } catch { S.jobs = []; } };
   async function sendToClaude(files, meta) {
     const fd = new FormData(); files.forEach((f) => fd.append('files', f, f.name));
@@ -651,15 +648,15 @@
       return true;
     } catch (err) { toast('Could not send to Agent: ' + err.message, 8000); return false; }
   }
-  const STEPS = [['starting', 'Starting your Claude task'], ['reading', 'Reading the uploaded ledger'], ['structuring', 'Putting it into the Ledger Processing template'], ['tests', 'Running the standard tests'], ['review', 'Reviewing account heads, VAT, allocation and more'], ['checking', 'Checking the results'], ['saving', 'Bringing the review into the dashboard']];
+  const STEPS = [['starting', 'Starting your Agent task'], ['reading', 'Reading the uploaded ledger'], ['structuring', 'Putting it into the Ledger Processing template'], ['tests', 'Running the standard tests'], ['review', 'Reviewing account heads, VAT, allocation and more'], ['checking', 'Checking the results'], ['saving', 'Bringing the review into the dashboard']];
   const STAGE_AT = { starting: 0, reading: 1, structuring: 2, tests: 3, review: 4, checking: 5, saving: 6, done: 7 };
   function showWaiting(job, st) {
     const w = $('#waiting'); w.hidden = false; w.classList.toggle('failed', st.status === 'failed');
     $('#healthCard').hidden = true; document.querySelector('.card.work').hidden = true; $('#overview').hidden = true; $('#crumb').hidden = true;
     const at = STAGE_AT[st.stage] ?? 0; const steps = job.source === 'xero' ? STEPS.map(([k, t]) => [k, k === 'reading' ? 'Pulling the client’s data from Xero' : t]) : STEPS;
-    $('#waitTitle').textContent = st.status === 'failed' ? 'The Claude review did not finish' : st.status === 'done' ? 'Review finished – loading it' : 'Claude is reviewing the ledger';
+    $('#waitTitle').textContent = st.status === 'failed' ? 'The Agent review did not finish' : st.status === 'done' ? 'Review finished – loading it' : 'Agent is reviewing the ledger';
     if (st.sessionUrl && !job.sessionUrl) { job.sessionUrl = st.sessionUrl; saveJobs(); }
-    $('#waitSub').textContent = st.status === 'failed' ? st.error : job.source === 'xero' ? `${job.client || 'Xero client'} · from Xero${job.fyStart ? ` · ${ukd(job.fyStart)} – ${ukd(job.fyEnd)}` : ''} · your Agent task with the Xero connector and the Ledger Review skill` : `${job.client || 'New client'} · ${job.files.join(', ')} · your Claude task with the Ledger Review skill`;
+    $('#waitSub').textContent = st.status === 'failed' ? st.error : job.source === 'xero' ? `${job.client || 'Xero client'} · from Xero${job.fyStart ? ` · ${ukd(job.fyStart)} – ${ukd(job.fyEnd)}` : ''} · your Agent task with the Xero connector and the Ledger Review skill` : `${job.client || 'New client'} · ${job.files.join(', ')} · your Agent task with the Ledger Review skill`;
     const link = job.sessionUrl && /^https:\/\/claude\.ai\//.test(job.sessionUrl) ? job.sessionUrl : '';
     $('#waitRun').hidden = !link; if (link) $('#waitRun').href = link;
     $('#waitSteps').innerHTML = st.status === 'failed' ? '' : steps.map(([, t], i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}">${esc(t)}</li>`).join('');
@@ -675,7 +672,7 @@
   });
   function renderJobChip() {
     const live = S.jobs.filter((j) => !j.failed); const c = $('#jobChip');
-    c.hidden = !S.jobs.length || S.watching != null; $('#jobChipText').textContent = live.length ? `Claude is reviewing ${live.length > 1 ? live.length + ' ledgers' : live[0].client || 'a ledger'}…` : 'A Claude review failed';
+    c.hidden = !S.jobs.length || S.watching != null; $('#jobChipText').textContent = live.length ? `Agent is reviewing ${live.length > 1 ? live.length + ' ledgers' : live[0].client || 'a ledger'}…` : 'An Agent review failed';
   }
   $('#jobChip').addEventListener('click', () => { const j = S.jobs[0]; if (j) watchJob(j.id); });
   function watchJob(id) { const j = S.jobs.find((x) => x.id === id); if (!j) return; S.watching = id; renderJobChip(); showWaiting(j, j.failed ? { status: 'failed', error: j.error, sessionUrl: j.sessionUrl } : { status: 'running', stage: 'starting' }); if (!j.failed) poll(); }
@@ -691,7 +688,7 @@
           const r = JSON.parse(await LH.gunzipBase64(st.result));
           let review = LH.reviewFromClaude(r, { ...job, createdAt: job.startedAt, seconds: st.seconds });
           if (job.source === 'xero') review.fileName = 'Xero · ' + (job.client || review.client);
-          if (job.keep !== false) { // looked up now, so statuses changed while Claude was working are kept too
+          if (job.keep !== false) { // looked up now, so statuses changed while Agent was working are kept too
             S.list = await LH.store.list(true); const e = LH.earlierReview(S.list, job.client || review.client, review.fyStart, review.fyEnd, review.id);
             const old = e && (await LH.store.get(e.id)); if (e && !old) throw new Error('the earlier review could not be opened – reload the page to try again');
             if (old) review = LH.continueReview(old, review);
@@ -700,11 +697,11 @@
           S.jobs = S.jobs.filter((x) => x.id !== job.id); saveJobs();
           const wasWatching = S.watching === job.id;
           if (wasWatching) await openReview(review.id); else renderTop();
-          toast(`Claude review ready for ${review.client} – ${review.gl.length.toLocaleString('en-GB')} lines, ${review.continued ? addedText(review) : review.findings.length + ' findings'}`, 8000);
-        } catch (err) { console.error(err); Object.assign(job, { failed: true, error: 'Claude’s result could not be loaded: ' + err.message }); saveJobs(); if (S.watching === job.id) showWaiting(job, { status: 'failed', error: job.error }); }
+          toast(`Agent review ready for ${review.client} – ${review.gl.length.toLocaleString('en-GB')} lines, ${review.continued ? addedText(review) : review.findings.length + ' findings'}`, 8000);
+        } catch (err) { console.error(err); Object.assign(job, { failed: true, error: 'Agent’s result could not be loaded: ' + err.message }); saveJobs(); if (S.watching === job.id) showWaiting(job, { status: 'failed', error: job.error }); }
       } else if (st.status === 'failed') {
         Object.assign(job, { failed: true, error: st.error || 'The review failed' }); saveJobs();
-        if (S.watching === job.id) showWaiting(job, st); else toast(`Claude review for ${job.client || 'a ledger'} failed – open it from Ledger reviews`, 7000);
+        if (S.watching === job.id) showWaiting(job, st); else toast(`Agent review for ${job.client || 'a ledger'} failed – open it from Ledger reviews`, 7000);
       } else if (S.watching === job.id) showWaiting(job, st);
     }
     renderJobChip(); renderTop();
@@ -714,16 +711,16 @@
   function renderUser() {
     const u = S.cfg.user || ''; $('#userName').textContent = u || 'Signed in';
     $('#userAv').textContent = (u.replace(/[^a-z0-9]/gi, '').slice(0, 2) || '··').toUpperCase();
-    $('#userClaude').innerHTML = S.cfg.claudeEnabled ? `Claude: <b>connected</b> for ${esc(u)} – your scheduled task ${esc(S.cfg.taskId || '')}` : `Claude: <b style="color:var(--bad)">not set up</b> for ${esc(u)} – the site owner adds <code>${esc(S.cfg.keyName || '')}</code> in the site’s environment variables`;
+    $('#userClaude').innerHTML = S.cfg.claudeEnabled ? `Agent: <b>connected</b> for ${esc(u)} – your scheduled task ${esc(S.cfg.taskId || '')}` : `Agent: <b style="color:var(--bad)">not set up</b> for ${esc(u)} – the site owner adds <code>${esc(S.cfg.keyName || '')}</code> in the site’s environment variables`;
   }
 
   /* ---------------- sign out ---------------- */
-  $('#logoutBtn').addEventListener('click', async () => { try { await fetch('api/logout', { method: 'POST' }); } catch {} location.href = 'login.html'; });
+  $('#logoutBtn').addEventListener('click', async () => { try { await fetch('api/logout', { method: 'POST' }); } catch { } location.href = 'login.html'; });
 
   /* ---------------- start ---------------- */
   (async function start() {
     try { LH.sheetInit('sheet', { onPick, onEdit }); } catch (e) { console.error('Spreadsheet failed to start', e); toast('The spreadsheet view could not start in this browser'); }
-    try { const r = await fetch('api/config'); if (r.ok) S.cfg = await r.json(); } catch {}
+    try { const r = await fetch('api/config'); if (r.ok) S.cfg = await r.json(); } catch { }
     LH.store.setUser(S.cfg.user || '', S.cfg.primary !== false); renderUser();
     XC.refreshing = readWait(); saveWait(); if (XC.refreshing) pollXeroClients();
     await LH.store.loadShared(); S.list = await LH.store.list();

@@ -36,10 +36,21 @@ directory, `$INPUT_DIR`, `/mnt/user-data/uploads` or `/mnt/data`). If pandas or 
 `pip install -q pandas openpyxl xlrd`. Open every sheet of every file with pandas/openpyxl (`header=None`, all as text first) and print the first ~25 rows
 and the shape of each, so you can see the real layout.
 
-The request may say what the user thinks each file is (`the user says it is ...`). Use it as the starting point, but go by
-the content: if a file is plainly something else, or one workbook holds several reports, use it for what it is and say so
-in `source.warnings`. Several files with the same label (pages, screenshots, months) are parts of one report: join them in
-order. **Images and scanned PDFs:** follow `reference/reading-images.md` first.
+**The user does not sort the files.** They upload everything together, in any format and with any file names, so work out
+what each one is from its contents: titles, headings, columns and the kind of rows. A file name is only a hint. Never
+stop to ask. If the request does say what a file is (`the user says it is ...`), start from that but still go by the content.
+- One workbook may hold several reports on different sheets, or one below another on one sheet: use each for what it is.
+- Several files may be parts of one report (months, pages, screenshots): group them by their headings, columns and running
+  totals, put them in date or page order and join them. Where two files overlap, take the overlap once, but identical lines inside one file are all real.
+- The same report sent twice (say, a PDF and an Excel of the same ledger): use the one with more detail, never both.
+- Aged or unpaid lists with no title: supplier bills are AP, sales invoices to customers are AR. Settle it from the
+  ledger - the contacts and references match Payable Invoice or Receivable Invoice lines, and the totals match Accounts
+  Payable or Accounts Receivable. If it is still unclear, leave that list out and say so in `source.warnings`.
+- If a file is for a different company from the rest, leave it out and say so in `source.warnings`.
+
+In your next progress message, say what you found, e.g. `GL: ledger.xlsx (4,210 lines); AP: IMG_1-3.jpg; AR: none`. If no
+file is a general ledger, the review cannot run: report that as the request says, naming what each file turned out to be.
+**Images and scanned PDFs:** follow `reference/reading-images.md` first.
 
 Decide what each sheet is: **general ledger / account transactions** (the main input), **AR open items** (aged
 receivables / invoices awaiting payment), **AP open items** (aged payables / bills awaiting payment), **chart of

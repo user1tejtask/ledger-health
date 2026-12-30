@@ -11,7 +11,7 @@ export default async (req) => {
   const t = await jobFromTask(req); if (!t) return json({ error: 'Invalid job or token' }, 403);
   const q = new URL(req.url).searchParams; const part = q.get('part');
   if (part === 'skill') {
-    if (t.job.status === 'sent') await saveJob(t.user, t.id, { status: 'running', stage: 'reading', startedAt: new Date().toISOString(), events: [...(t.job.events || []), { at: new Date().toISOString(), text: 'Claude has started and is downloading the ledger' }] });
+    if (t.job.status === 'sent') await saveJob(t.user, t.id, { status: 'running', stage: 'reading', startedAt: new Date().toISOString(), events: [...(t.job.events || []), { at: new Date().toISOString(), text: 'Agent has started and is downloading the ledger' }] });
     return json(SKILL_FILES);
   }
   if (part === 'previous') {

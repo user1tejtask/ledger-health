@@ -15,7 +15,7 @@ export default async (req) => {
   try { text = buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf).toString('utf8') : buf.toString('utf8'); } catch { return json({ error: 'The body is not valid gzip' }, 400); }
   let r; try { r = JSON.parse(text); } catch { return json({ error: 'The body is not valid JSON (send ledger_review.json, gzipped)' }, 400); }
   if (r && r.error && !r.gl) {
-    await saveJob(t.user, t.id, { status: 'failed', error: 'Claude could not do the review: ' + String(r.error).slice(0, 500), finishedAt: new Date().toISOString() });
+    await saveJob(t.user, t.id, { status: 'failed', error: 'Agent could not do the review: ' + String(r.error).slice(0, 500), finishedAt: new Date().toISOString() });
     await removeUploads(t.user, t.id, (t.job.files || []).length);
     return json({ ok: true, recorded: 'error' });
   }

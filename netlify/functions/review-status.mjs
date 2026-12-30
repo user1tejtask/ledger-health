@@ -16,8 +16,8 @@ export default async (req) => {
     if (job.status === 'done') out.count = job.count;
     return json(out);
   }
-  if (job.status === 'sent' && Date.now() - last > 15 * 60e3) { out.status = 'failed'; out.error = 'Your Claude task never collected the file. Check the run (link below): most often the site is not on the task’s Allowed domains, or the site is set to Private in Netlify.'; }
-  else if (job.status === 'running' && Date.now() - last > 60 * 60e3) { out.status = 'failed'; out.error = 'Claude stopped reporting progress an hour ago. Open the run to see what happened, then upload the file again.'; }
+  if (job.status === 'sent' && Date.now() - last > 15 * 60e3) { out.status = 'failed'; out.error = 'Your Agent task never collected the file. Check the run (link below): most often the site is not on the task’s Allowed domains, or the site is set to Private in Netlify.'; }
+  else if (job.status === 'running' && Date.now() - last > 60 * 60e3) { out.status = 'failed'; out.error = 'Agent stopped reporting progress an hour ago. Open the run to see what happened, then upload the file again.'; }
   if (job.status === 'done') {
     const r = await loadResult(s.u, id);
     if (!r) return json({ ...out, status: 'failed', error: 'The result was not found' });

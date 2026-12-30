@@ -231,18 +231,20 @@ The **period** selector (full year, quarters, months) filters the scores, tiles 
 
 ## Uploading a ledger
 
-The upload window has a tile for each report. Drop everything at once and the site sorts the files by name, or drop
-each on its own tile; use the list on a file to change what it is.
+Drop every file in at once; there is nothing to sort or label. The Agent opens each file and works out from its contents
+which is the general ledger, unpaid bills or unpaid invoices, joins pages and part-files, and structures them for the
+review. The waiting screen shows what it found. Useful Xero reports:
 
-| Tile | Xero report | Needed? |
+| Data | Xero report | Needed? |
 |---|---|---|
 | General ledger (GL) | *Account Transactions*, whole period | Yes |
 | Unpaid bills (AP) | *Aged Payables Detail*, as at the period end | For overdue bills and paid-match checks |
 | Unpaid invoices (AR) | *Aged Receivables Detail*, as at the same date | For paid-match checks |
-| One file with everything | One Excel file with GL, AP and AR as sheets | Instead of the three above |
+
+One Excel file with everything on separate sheets works too.
 
 - Formats: Excel (`.xlsx`, `.xlsm`, `.xls`), `.csv`, PDF, or images (PNG, JPG, WEBP, GIF, BMP, TIFF, HEIC), mixed as you like, in
-  whatever layout the software exports. Several images of one report go on the same tile.
+  whatever layout the software exports.
 - Limit: 4.3 MB in total on Vercel (5.5 MB on Netlify). Large PNG, JPG, WEBP and BMP images are made smaller in the browser first.
 - Use an Excel or CSV export when you can. Figures read from images can be misread, so spot-check them.
 - Use the *Detail* aged reports: the *Summary* ones have no invoice dates or references.

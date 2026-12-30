@@ -88,7 +88,7 @@ document.documentElement.classList.add(/^#r=[\w-]+$/.test(location.hash) ? 'boot
       </div>
       <div class="claude-row" id="claudeRow">
         <span id="claudeText">Agent review: not run</span>
-        <button class="btn small" id="claudeBtn" disabled>Send to Agent again</button>
+        <button class="btn small" id="claudeBtn" disabled>Review again</button>
       </div>
     </div>
     <div class="cats">
@@ -125,7 +125,7 @@ document.documentElement.classList.add(/^#r=[\w-]+$/.test(location.hash) ? 'boot
           </div></div>
       </div>
     </div>
-    <div class="editbar" id="editBar" hidden><span id="editText"></span><button class="btn small primary" id="rerunBtn">Send edited ledger to Agent</button></div>
+    <div class="editbar" id="editBar" hidden><span id="editText"></span><button class="btn small primary" id="rerunBtn">Review edited ledger</button></div>
     <div class="workbody">
       <div class="sheetwrap"><div id="sheet"></div><div class="empty" id="emptyState">
         <h3>Upload a general ledger to start</h3>
@@ -140,10 +140,10 @@ document.documentElement.classList.add(/^#r=[\w-]+$/.test(location.hash) ? 'boot
 <div class="modal" id="uploadModal" hidden role="dialog" aria-modal="true" aria-labelledby="upTitle">
   <div class="box">
     <header><h3 id="upTitle">Upload ledger data</h3><button class="x" data-close aria-label="Close">×</button></header>
-    <div class="drop" id="drop"><input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.heic,.heif" multiple hidden>
-      <p><b>Drop all the files here</b> or <button class="link" id="pickFile">choose files</button></p>
-      <p class="fine">Excel, CSV, PDF, photos or screenshots, in any layout. Separate files or one Excel file with everything. Up to <span id="upMax">5.5</span> MB in total; large photos are made smaller for you.</p></div>
-    <div class="slots" id="upSlots"></div>
+    <div class="drop filedrop" id="drop"><input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,.pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.heic,.heif" multiple hidden>
+      <p><b id="dropTitle">Drop your files here</b> or <button class="link" id="pickFile">choose files</button></p>
+      <p class="fine">Add everything together: the general ledger, plus unpaid bills and unpaid invoices if you have them. Any format – Excel, CSV, PDF, photos or screenshots. The Agent works out what each file is. Up to <span id="upMax">5.5</span> MB in total.</p></div>
+    <div class="upfiles" id="upFiles" hidden><p class="fine" id="upCount"></p><ul class="filelist" id="upList"></ul></div>
     <div id="upInfo" hidden>
       <div class="grid2">
         <label>Company<input id="upClient" list="upClients" autocomplete="off" placeholder="Taken from the file if left blank"></label>
@@ -212,7 +212,7 @@ document.documentElement.classList.add(/^#r=[\w-]+$/.test(location.hash) ? 'boot
         <div class="chks"><label><input type="checkbox" id="delGl" checked> GL lines dated in the period <b id="delGlN">0</b></label>
           <label><input type="checkbox" id="delAr"> AR open items with an invoice date in the period <b id="delArN">0</b></label>
           <label><input type="checkbox" id="delAp"> AP open items with an invoice date in the period <b id="delApN">0</b></label></div>
-        <p class="fine" style="font-style:normal">The rest of the review stays. Findings on the deleted lines are removed; send the ledger to Agent again for fresh findings and scores. This cannot be undone – export the review (.json) first if you may need it.</p>
+        <p class="fine" style="font-style:normal">The rest of the review stays. Findings on the deleted lines are removed; use Review again for fresh findings and scores. This cannot be undone – export the review (.json) first if you may need it.</p>
       </div>
       <div id="delReview" hidden><p>Deletes the review of <b id="delRvName"></b> from this browser: all its ledger lines, findings, notes and Agent results. This cannot be undone.</p></div>
     </div>
