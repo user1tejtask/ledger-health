@@ -1,4 +1,4 @@
-# Ledger Health – v1.11 (Claude reviews every upload, or a client straight from Xero)
+# Ledger Health – v1.12 (Claude reviews every upload, or a client straight from Xero)
 
 A website for Smart Cloud Accountants' monthly ledger reviews. Upload a client's general ledger **in any layout**
 (Xero, QuickBooks, Sage, FreeAgent, the TejTeams template or a home-made spreadsheet) and Claude does the whole review:
@@ -201,6 +201,12 @@ This is done twice: the skill tells Claude what was already raised (`scripts/ear
 again when the result arrives (`public/assets/continue.js`), so nothing is duplicated even if Claude repeats itself. Each
 run is still saved as its own entry in the review list; the newest one carries the full list, so work in that one. Untick
 *Keep the points already raised* to start a separate review from F0001. A new financial year starts a new list.
+
+### AR and AP when a client is reviewed again (v1.12)
+
+The AR and AP sheets are lists as at one date, so the later list is kept: reviewing an earlier month or quarter again does not
+replace a newer list. An empty list clears the sheet only when Claude read the report and nothing was owed; if no AR or AP was
+sent, the earlier list stays.
 
 ### Awaiting bills, unreconciled and uncoded items (v1.8)
 

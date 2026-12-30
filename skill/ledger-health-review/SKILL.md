@@ -86,6 +86,17 @@ overdue and paid-match checks for it did not run.
 **ap** - `contact, invoice_date, due_date, invoice_reference, total`.
 **accounts** - `code, name, type, group` from the chart of accounts if there is one (else from the gl).
 
+**open_lists** - always fill this in: whether the AR and AP lists were read, and as at which date. The website uses it to
+decide whether this run's lists replace the ones in the client's earlier review:
+```json
+"open_lists": {"ar": {"read": true, "as_of": "2026-04-30"}, "ap": {"read": false, "as_of": ""}}
+```
+- `read`: true only if an AR (AP) report, sheet or tool answer was really there and read to the end. If it was there and
+  shows nothing owed, that is `true` with no rows - the website then clears the old list. If it is missing, unreadable, a
+  summary only, or the tool failed, it is `false`.
+- `as_of`: the report's own "As at" date; for Xero the date you asked for (today if that is earlier). Leave it blank if the
+  source shows no date - do not guess.
+
 **open_items** - optional, for three checks the script always runs (step 3): bills awaiting payment or approval,
 unreconciled bank items and uncoded items. Fill in only what the source really shows, never a guess:
 ```json
@@ -199,6 +210,7 @@ into `/tmp/lh/ledger_review.json`:
             "lines": 4210, "debit": 812345.67, "credit": 812345.67, "balanced": true, "lines_with_account": 4210,
             "ar_items": 12, "ap_items": 30, "chart_accounts": 0, "warnings": []},
  "gl": [[1, "2025-11-03", "Spend Money", "Tesco", "Fuel", "", 50.0, 0.0, 8.33, 0.2, 0.2, "20% (VAT on Expenses)", "449", "Motor Vehicle Expenses", "Expense", "", "", "", "", "", ""]],
+ "open_lists": {"ar": {"read": true, "as_of": "2026-04-30"}, "ap": {"read": true, "as_of": "2026-04-30"}},
  "ar": [["Customer Ltd", "2026-01-31", "2026-02-28", "INV-0012", "PO 55", 1200.0, "Yes", ""]],
  "ap": [["Supplier Ltd", "2026-02-10", "2026-03-10", "B-881", 350.0, "", ""]],
  "findings": [{"id": "F0001", "severity": "High", "category": "Wrong Account Heads", "area": "4. Coding & VAT",
@@ -210,7 +222,7 @@ into `/tmp/lh/ledger_review.json`:
              "key_points": ["the 3-5 points that matter most, High first, with amounts and the action"]}}
 ```
 - `gl` rows are the 15 template columns **plus the 6 flag columns** (21 values), every line of the ledger, in Sr. No.
-  order. `ar` rows have 8 values, `ap` rows 7.
+  order. `ar` rows have 8 values, `ap` rows 7. `open_lists` is copied from `structured.json`.
 - `findings` holds every finding - the standard ones from the script (keep their ids, add `verdict` and `note`, change
   category / area only where clearly wrong) and yours (`source: "claude"`, ids continuing the sequence). Verdict is
   one of `Confirm`, `Review`, `Dismiss` for standard findings and `Claude` for your own. Dismissed findings stay in the

@@ -103,7 +103,8 @@ amount − VAT). Draft and voided documents are left out; say how many in warnin
 
 **ar** rows from `get_aged_receivables` (one per outstanding invoice: contact, invoice date, due date, invoice number,
 reference, amount due); **ap** rows from `get_aged_payables` the same way (contact, invoice date, due date, reference,
-amount due). **accounts** from the chart.
+amount due). **accounts** from the chart. Fill in `open_lists` (SKILL.md step 2) with the date asked for; `read` is true once
+the tool has answered to the last page, also when nothing is owed.
 
 ## Make the ledger agree to Xero (always do this, before the tests)
 

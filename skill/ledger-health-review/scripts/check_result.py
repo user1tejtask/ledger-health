@@ -78,6 +78,15 @@ def main(path, cfg_path):
         if len(errs) > 40:
             errs.append("... stopping after 40 problems")
             break
+    lists = r.get("open_lists") or {}
+    for name in ("ar", "ap"):
+        o = lists.get(name)
+        if not isinstance(o, dict) or not isinstance(o.get("read"), bool):
+            warns.append(f"open_lists.{name} is missing - say whether the {name.upper()} list was read (true / false) and its as_of date (SKILL.md step 2)")
+        elif o.get("as_of") and not re.match(r"^\d{4}-\d{2}-\d{2}$", str(o["as_of"])):
+            errs.append(f"open_lists.{name}.as_of must be YYYY-MM-DD")
+        elif r.get(name) and not o["read"]:
+            errs.append(f"open_lists.{name}.read is false but there are {name} rows")
     for name, n in (("ar", 8), ("ap", 7)):
         for i, row in enumerate(r.get(name) or []):
             if not isinstance(row, list) or len(row) != n:

@@ -101,7 +101,7 @@
     const c = has ? S.R.claude || {} : {};
     // once reviewed, the date, run time and warnings are not shown here; the warnings are in the Excel download
     $('#claudeText').hidden = has && c.status === 'done'; $('#claudeText').textContent = has ? 'Not reviewed by Claude' : 'Claude review: upload a ledger to start';
-    $('#claudeBtn').disabled = !has || !S.cfg.claudeEnabled; $('#claudeBtn').textContent = S.R && S.R.edited ? 'Send edited ledger to Claude' : 'Send to Claude again';
+    $('#claudeBtn').disabled = !has || !S.cfg.claudeEnabled; $('#claudeBtn').textContent = S.R && S.R.edited ? 'Review edited ledger again' : 'Review Again';
   }
   function renderTiles() {
     const sc = S.R ? LH.score(periodFindings()) : null;

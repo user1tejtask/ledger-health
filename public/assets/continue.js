@@ -73,6 +73,14 @@
   LH.lastFindingNo = (r) => (r.findings || []).reduce((m, f) => Math.max(m, idNo(f.id)), r.lastFindingNo || 0);
 
   /* earlier + run -> the run's review, continued. `earlier` is not changed. */
+  /* AR and AP are lists as at one date: the later list wins. An empty list replaces the old one only when it was really read
+     (nothing owed). Reviews without a recorded date count as at the end of their period, never after the day they were made. */
+  const listAt = (r, k) => { const o = (r.openLists || {})[k] || {}, made = String(r.createdAt || '9999').slice(0, 10), end = o.asOf || ((r.summary || {}).period || [])[1] || r.fyEnd || made; return { read: o.read === true || (r[k] || []).length > 0, exact: !!o.asOf && !o.about, date: end < made ? end : made }; };
+  function useNewList(old, run, k) {
+    const a = listAt(old, k), b = listAt(run, k); if (!b.read) return false; if (!a.read) return true;
+    return a.exact && b.exact ? b.date >= a.date : b.date.slice(0, 7) >= a.date.slice(0, 7);   // an estimated date is only good to the month
+  }
+
   LH.continueReview = function (earlier, run) {
     const old = clone(earlier); const when = run.createdAt;
     /* monthly totals of a Xero review stand in for lines Xero did not give: never on top of an uploaded ledger, which has those
@@ -133,13 +141,17 @@
     const min = (a, b) => (!a ? b : !b ? a : a < b ? a : b), max = (a, b) => (!a ? b : !b ? a : a > b ? a : b);
     const review = { ...run, client: old.client, fyStart: min(old.fyStart, run.fyStart), fyEnd: max(old.fyEnd, run.fyEnd), gl, flags, goneSrs, glUserNotes: notes,
       findings: [...old.findings, ...added], lastFindingNo: no };
-    if (!run.ar.length) { review.ar = old.ar; review.arFlags = old.arFlags; } if (!run.ap.length) { review.ap = old.ap; review.apFlags = old.apFlags; }
+    const keptLists = []; review.openLists = {};
+    ['ar', 'ap'].forEach((k) => {
+      const from = useNewList(old, run, k) ? run : old; review[k] = from[k]; review[k + 'Flags'] = from[k + 'Flags'];
+      const at = listAt(from, k); review.openLists[k] = { read: at.read, asOf: at.read ? at.date : '', ...(at.read && !at.exact ? { about: true } : {}) }; if (from === old && listAt(run, k).read) keptLists.push(k);
+    });
     if (run.xero || old.xero) review.xero = { ...(old.xero || {}), ...(run.xero || {}), lines, contacts: { ...((old.xero || {}).contacts || {}), ...((run.xero || {}).contacts || {}) } };
     review.summary = { ...run.summary, glLines: gl.length, period: [dates[0] || '', dates[dates.length - 1] || ''], arItems: review.ar.length, apItems: review.ap.length,
       standardFlags: Object.fromEntries(LH.FLAG_COLS.map((c, i) => [c, gl.filter((g) => (flags[g.sr] || [])[i] === 'Yes').length])) };
     const debit = sum('debit'), credit = sum('credit');
     review.claude = { ...run.claude, source: { ...run.claude.source, lines: gl.length, debit, credit, balanced: Math.abs(debit - credit) < 0.01 } };
-    review.continued = { from: earlier.id, date: earlier.createdAt, kept: old.findings.length, added: added.map((f) => f.id), repeats, lines: { fresh: fresh.size, changed: changed.size, kept, removed } };
+    review.continued = { from: earlier.id, date: earlier.createdAt, kept: old.findings.length, added: added.map((f) => f.id), repeats, keptLists, lines: { fresh: fresh.size, changed: changed.size, kept, removed } };
     return LH.finaliseFindings(review);
   };
 })();

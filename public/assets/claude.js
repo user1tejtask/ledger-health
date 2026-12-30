@@ -73,10 +73,12 @@
     const fy = r.financial_year || {}; const per = r.period || {};
     const standardFlags = Object.fromEntries(LH.FLAG_COLS.map((c, i) => [c, gl.filter((g) => flags[g.sr][i] === 'Yes').length]));
     const src = r.source || {}; const sum = r.summary || {};
+    // was the AR / AP list read at all (an empty list then means nothing is owed), and as at which date
+    const list = (k, rows) => { const o = (r.open_lists || {})[k] || {}; return { read: rows.length > 0 || o.read === true, asOf: day(o.as_of) }; };
     const review = {
       id: job.id, client: str(r.client) || job.client || 'New client', fyStart: day(fy.start) || job.fyStart || dates[0] || '', fyEnd: day(fy.end) || job.fyEnd || dates[dates.length - 1] || '',
       fileName: (job.files || src.files || []).join(', '), createdAt: job.createdAt || new Date().toISOString(),
-      gl, ar, ap, chart: [], flags, arFlags, apFlags, findings, combos: [], accounts: [],
+      gl, ar, ap, openLists: { ar: list('ar', ar), ap: list('ap', ap) }, chart: [], flags, arFlags, apFlags, findings, combos: [], accounts: [],
       summary: { glLines: gl.length, period: [day(per.from) || dates[0] || '', day(per.to) || dates[dates.length - 1] || ''], standardFlags, arItems: ar.length, apItems: ap.length },
       changes: { mode: 'full' },
       claude: { status: 'done', reviewedAt: new Date().toISOString(), jobId: job.id, model: job.model || '', seconds: job.seconds || 0, usage: job.usage || null,
