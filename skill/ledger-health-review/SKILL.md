@@ -70,6 +70,17 @@ amount and net are, rate = VAT / net rounded to the nearest standard rate (0, 0.
 **ap** - `contact, invoice_date, due_date, invoice_reference, total`.
 **accounts** - `code, name, type, group` from the chart of accounts if there is one (else from the gl).
 
+**open_items** - optional, for three checks the script always runs (step 3): bills awaiting payment or approval,
+unreconciled bank items and uncoded items. Fill in only what the source really shows, never a guess:
+```json
+"open_items": {"as_of": "YYYY-MM-DD", "unreconciled": {"3": "HSBC Current Account"}, "awaiting_approval": [12, 40],
+               "bills": [["Supplier Ltd", "2026-02-10", "2026-03-10", "B-881", 350.0]]}
+```
+- `unreconciled`: gl Sr. No. -> bank or card account name, for lines the file marks as unreconciled (a Reconciled /
+  Status column). `awaiting_approval`: gl Sr. Nos of bills shown as Draft, Submitted or Awaiting Approval.
+- `bills`: only when unpaid bills come from somewhere other than the `ap` sheet; without it the `ap` rows are used.
+- `as_of`: the date of the unpaid bills list; without it, the period end or today, whichever is earlier.
+
 **Prove it before going on:** line count, first and last date, total debits = total credits (or explain the
 difference), number of lines with an account, a sample of 10 structured rows against the source rows. Put the
 numbers in `source` (below). If debits and credits differ, say why in `source.warnings` (partial export, filtered
@@ -103,6 +114,8 @@ If it prints DIFFERENT FINANCIAL YEAR, ignore the rest of this section and do a 
 - Raise a finding only if at least one of its lines is `new` or `changed`. Use the reviewed lines for comparison (usual
   account, duplicates, missing months), not as something to review again. Leave out standard findings whose lines are all
   already reviewed.
+- **Open items are the exception:** a bill, bank item or uncoded line on an old, already reviewed line is still raised if
+  no earlier point covers it. The script works this out - keep every open-items finding it writes.
 - A new line that is the same problem as an earlier point (same supplier, same mistake) is a new finding with only the
   new lines in `sr_nos`, plus `"same_as": "F0012"`.
 - Points without ledger lines (overdue debtors, balances, missing costs): leave them out if the earlier list already has
@@ -115,12 +128,24 @@ If it prints DIFFERENT FINANCIAL YEAR, ignore the rest of this section and do a 
 ## 3. Standard tests (script)
 
 ```bash
-python3 SKILL_DIR/scripts/standard_tests.py /tmp/lh/structured.json SKILL_DIR/config.json /tmp/lh/standard.json
+python3 SKILL_DIR/scripts/standard_tests.py /tmp/lh/structured.json SKILL_DIR/config.json /tmp/lh/standard.json /tmp/lh/earlier_findings.tsv
 ```
 It adds the six flag columns to every gl row (Multiple Account Heads, Multiple VAT Rates, Low Cost Asset, Capital Item
 Review, Duplicate Invoice, Duplicate Bills - "Yes" or ""), the AR (Same Amt rece, Same Ref rece) and AP (Same Amt Pay,
 Same Ref Pay) columns, and writes the graded standard findings and the counts. Do not change its flags by hand; give
-your verdict on its findings in step 4 instead.
+your verdict on its findings in step 4 instead. (`earlier_findings.tsv` exists only when there is an earlier review; the
+script carries on without it.)
+
+It also writes the **open items** findings. Keep every one of them in the result, with its category, area and severity:
+- `Overdue bills awaiting payment` (Awaiting Bills) - one per supplier; Low, or Medium when over 90 days overdue. Bills
+  not yet due are not findings.
+- `Bills awaiting approval` (Awaiting Bills) - one per supplier, Medium, when the source shows the status.
+- `Unreconciled bank items` (Unreconciled) - one per bank or card account; Low when all are under 30 days old, Medium
+  from 30 days, High over 90 days.
+- `Uncoded items` (Uncoded) - lines with no account, or on an uncategorised / ask-my-accountant account; Medium.
+Do not add your own findings for the same items, even if the request or the task's prompt asks for them - the script has
+already raised them. For each of the three with nothing found, say so in `summary.key_points` ("No unreconciled items
+found"), and if the source could not show it, say that instead ("The file does not show which items are unreconciled").
 
 ## 4. Deeper review and judgement (you)
 

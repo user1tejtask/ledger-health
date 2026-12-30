@@ -38,6 +38,22 @@ end date for the aged reports and the financial position. For a request with `pr
 the same way, then follow "When there is an earlier review" in SKILL.md; coverage-gap findings (accounts to check in
 Xero) already on the earlier list are not raised again.
 
+## Open items - bills awaiting payment, unreconciled and uncoded (always do this)
+
+Add `open_items` to `structured.json` (format in SKILL.md step 2); `standard_tests.py` turns it into findings:
+- `as_of`: today.
+- `bills`: call `get_aged_payables` again with `as_of_date` = that date, so bills paid since the period end are not
+  raised. Keep every unpaid bill dated on or before the period end: contact, bill date, due date, bill number, amount due.
+  Use the same bill number as in the gl `reference` so the point links to the ledger line. (If the period ends today or
+  later, the `ap` rows already are this list.)
+- `unreconciled`: **every** gl row that came from `get_bank_account_transactions` -> the name of its bank or card account.
+- `awaiting_approval`: only bills whose status a tool shows as draft, submitted or awaiting approval. `get_bills` normally
+  returns issued bills only (paid or unpaid), so this is usually empty - do not guess.
+- Uncoded lines need nothing extra: leave `account` and `account_code` blank where Xero returned no account.
+
+Always add this to `source.warnings`: "Bills awaiting approval and imported bank statement lines not yet entered in Xero
+cannot be read through the connector - check them in Xero."
+
 ## Build structured.json
 
 One **gl** row per invoice line and per bill line, plus one per unreconciled bank line, in date order:

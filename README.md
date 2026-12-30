@@ -1,4 +1,4 @@
-# Ledger Health – v1.7 (Claude reviews every upload, or a client straight from Xero)
+# Ledger Health – v1.8 (Claude reviews every upload, or a client straight from Xero)
 
 A website for Smart Cloud Accountants' monthly ledger reviews. Upload a client's general ledger **in any layout**
 (Xero, QuickBooks, Sage, FreeAgent, the TejTeams template or a home-made spreadsheet) and Claude does the whole review:
@@ -201,6 +201,21 @@ This is done twice: the skill tells Claude what was already raised (`scripts/ear
 again when the result arrives (`public/assets/continue.js`), so nothing is duplicated even if Claude repeats itself. Each
 run is still saved as its own entry in the review list; the newest one carries the full list, so work in that one. Untick
 *Keep the points already raised* to start a separate review from F0001. A new financial year starts a new list.
+
+### Awaiting bills, unreconciled and uncoded items (v1.8)
+
+Every review raises these as points, each with its own category, so you can filter *Review Findings* by them:
+
+| Category | Point | Severity |
+|---|---|---|
+| Awaiting Bills | Overdue bills awaiting payment, one per supplier (bills not yet due are not raised) | Low, Medium over 90 days overdue |
+| Awaiting Bills | Bills awaiting approval, when the file shows the status | Medium |
+| Unreconciled | Unreconciled bank items, one per bank or card account | Low under 30 days, Medium from 30, High over 90 |
+| Uncoded | Items with no account, or on an uncategorised account | Medium |
+
+Xero's connector does not give bills awaiting approval, or imported bank statement lines that are not entered in Xero yet
+– check those two in Xero. An uploaded file shows unreconciled items only if it has a reconciled or status column.
+The rules are in `skill/ledger-health-review/scripts/open_items.py` (the ledger-review plugin has the same file).
 
 ### Periods
 

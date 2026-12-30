@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
 """Standard tests of the TejTeams Ledger Review (reference/tests.md), on the structured template data.
 
-usage: standard_tests.py structured.json config.json out.json
+usage: standard_tests.py structured.json config.json out.json [earlier_findings.tsv]
+       (earlier_findings.tsv comes from earlier_review.py: open items already raised are left out)
 
 structured.json: {"gl": [[sr, date, source, contact, description, reference, debit, credit, gross(VAT £), vat(rate),
                          vat_rate, vat_rate_name, account_code, account, accts_group], ...],
                   "ar": [[contact, invoice_date, due_date, invoice_number, invoice_reference, total], ...],
                   "ap": [[contact, invoice_date, due_date, invoice_reference, total], ...],
-                  "accounts": [{"code", "name", "type", "group"}], ...}
+                  "accounts": [{"code", "name", "type", "group"}],
+                  "open_items": {"as_of", "bills", "unreconciled", "awaiting_approval"}, ...}   see SKILL.md step 2
 out.json: the same plus 6 flag columns on gl rows, 2 match columns on ar / ap rows, "findings" and "standard_flags".
 """
+import csv
 import json
+import os
 import sys
 from collections import Counter, defaultdict
+from datetime import date
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import open_items  # noqa: E402
 
 FLAG_COLS = ["Multiple Account Heads", "Multiple VAT Rates", "Low Cost Asset", "Capital Item Review", "Duplicate Invoice", "Duplicate Bills"]
 
@@ -37,7 +45,7 @@ def money(x):
     return f"£{abs(x):,.2f}" if x >= 0 else f"-£{abs(x):,.2f}"
 
 
-def main(src, cfg_path, out_path):
+def main(src, cfg_path, out_path, earlier_path=None):
     data = json.load(open(src, encoding="utf-8"))
     cfg = json.load(open(cfg_path, encoding="utf-8"))
     keys = ["sr", "date", "source", "contact", "description", "reference", "debit", "credit", "gross", "vat", "vat_rate", "vat_rate_name", "account_code", "account", "accts_group"]
@@ -176,6 +184,19 @@ def main(src, cfg_path, out_path):
     ar = match(data.get("ar") or [], receipts, [3, 4], 5, "AR", SALES)
     ap = match(data.get("ap") or [], payments, [3], 4, "AP", PURCH)
 
+    # open items: bills awaiting payment or approval, unreconciled bank items, uncoded items
+    extra = data.get("open_items") or {}
+    ends = [str(e)[:10] for e in ((data.get("period") or {}).get("to"), (data.get("financial_year") or {}).get("end")) if e]
+    as_of = extra.get("as_of") or min(ends + [date.today().isoformat()])
+    earlier = []
+    if earlier_path and os.path.exists(earlier_path):
+        for r in csv.DictReader(open(earlier_path, encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE):
+            earlier.append({**r, "srs": {int(s) for s in (r.get("sr_nos_now") or "").split(";") if s}})
+    bills = extra["bills"] if extra.get("bills") is not None else data.get("ap") or []
+    for o in open_items.findings(gl, bills, extra, cfg, as_of, earlier):
+        add(o["test"], o["severity"], o["srs"], o["detail"], o["action"], o["contact"], o["account"], o["amount"], o["date"], o["category"])
+        findings[-1].update({"area": o["area"], "verdict": o["verdict"]})
+
     for f in findings:
         if not f["area"]:
             f["area"] = SALES if f["test"] == "Duplicate Invoice" else PURCH if f["test"] == "Duplicate Bills" else CODING
@@ -187,12 +208,12 @@ def main(src, cfg_path, out_path):
     out.update({"gl": flags_rows, "ar": ar, "ap": ap, "findings": findings,
                 "standard_flags": {c: len(t[c]) for c in FLAG_COLS}, "fixed_asset_accounts": sorted(fa)})
     json.dump(out, open(out_path, "w", encoding="utf-8"), ensure_ascii=False)
-    print(json.dumps({"gl_lines": len(gl), "standard_flags": out["standard_flags"], "findings": len(findings),
+    print(json.dumps({"gl_lines": len(gl), "open_items": dict(Counter(f["test"] for f in findings if open_items.kind(f["test"]))), "open_items_as_of": as_of, "standard_flags": out["standard_flags"], "findings": len(findings),
                       "by_severity": dict(Counter(f["severity"] for f in findings)), "ar_matched": sum(1 for r in ar if "Yes" in r[-2:]),
                       "ap_matched": sum(1 for r in ap if "Yes" in r[-2:]), "fixed_asset_accounts": sorted(fa)}, indent=1))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
     main(*sys.argv[1:])

@@ -57,6 +57,18 @@
     return both / (a.size + b.size - both || 1) >= 0.7;
   }
 
+  /* Open items (bills awaiting payment / approval, unreconciled, uncoded) are about a line's state, not its coding: they are
+     new when no earlier point of the same kind covers the line, even if the line itself was reviewed before. */
+  const openKind = (t) => { t = String(t || '').toLowerCase(); return /unreconcil/.test(t) ? 'unreconciled' : /uncoded|no account shown/.test(t) ? 'uncoded' : /bill/.test(t) && /approval|draft/.test(t) ? 'approval' : /bill/.test(t) && /awaiting|overdue|unpaid/.test(t) ? 'bills' : ''; };
+  const billRefs = (f) => { const m = /Bills: (.+?)\.?$/.exec(f.detail || ''); return m ? m[1].split(', ').map(norm) : []; };
+  // false = already covered, otherwise the lines to list
+  function openNews(f, old) {
+    const k = openKind(f.test), before = old.filter((o) => openKind(o.test) === k);
+    if (f.srNos.length) { const news = f.srNos.filter((s) => !before.some((o) => o.srNos.includes(s))); return news.length ? news : false; }
+    const same = before.filter((o) => norm(o.contact) === norm(f.contact) && norm(o.account) === norm(f.account)); if (!same.length) return [];
+    const known = new Set(same.flatMap(billRefs)); return billRefs(f).some((r) => !known.has(r)) ? [] : false;
+  }
+
   const idNo = (id) => { const m = /^F(\d+)/.exec(String(id || '')); return m ? +m[1] : 0; };
   LH.lastFindingNo = (r) => (r.findings || []).reduce((m, f) => Math.max(m, idNo(f.id)), r.lastFindingNo || 0);
 
@@ -95,7 +107,10 @@
     old.findings.forEach((f) => { f.addedOn = f.addedOn || old.createdAt; });
     [...run.findings].sort((a, b) => idNo(a.id) - idNo(b.id)).forEach((f0) => {
       const f = clone(f0); f.srNos = f.srNos.map((s) => map.get(s)).filter(Boolean); const same = byId.get(f.sameAs);
-      if (f.srNos.length) {
+      if (openKind(f.test)) {
+        const news = openNews(f, old.findings); if (!news) { repeats++; return; }
+        if (news.length < f.srNos.length) { f.srNos = news; f.lineCount = news.length; f.note = ['Only the items not raised before are linked here', f.note].filter(Boolean).join(' · '); }
+      } else if (f.srNos.length) {
         const news = f.srNos.filter((s) => fresh.has(s) || changed.has(s)); if (!news.length) { repeats++; return; }
         const before = old.findings.filter((o) => (o === same || norm(o.test) === norm(f.test)) && (o === same || o.srNos.some((s) => f.srNos.includes(s))));
         const live = before.find((o) => LH.findingStatus(o) !== 'Fixed');

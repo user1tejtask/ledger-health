@@ -100,6 +100,9 @@ def main(path, cfg_path):
             errs.append(f"{fid}: detail is empty")
     if gl and abs(deb - cred) > 0.01 and not (r.get("source") or {}).get("warnings"):
         warns.append(f"debits {deb:,.2f} and credits {cred:,.2f} differ by {deb - cred:,.2f} - explain it in source.warnings")
+    banks = sum(1 for v in ((r.get("xero") or {}).get("lines") or {}).values() if isinstance(v, list) and v and v[0] == "bank")
+    if banks and not any("unreconcil" in str(f.get("test", "")).lower() for f in r.get("findings") or []):
+        warns.append(f"{banks} unreconciled bank lines but no 'Unreconciled bank items' finding - fill open_items.unreconciled in structured.json (skip this if an earlier review already raised them)")
     unreviewed = [f["id"] for f in r.get("findings") or [] if f.get("verdict") == "Unreviewed" and f.get("severity") in ("High", "Medium")]
     if unreviewed:
         errs.append(f"{len(unreviewed)} High/Medium findings still have no verdict: {unreviewed[:8]}")

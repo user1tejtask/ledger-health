@@ -40,6 +40,12 @@ Any hit is also a High "open item already paid?" finding - the payment is probab
 - Bank transfer without its other side - transfer lines on one date and amount that do not net to zero.
 - Suspense / clearing account not cleared - movement left on suspense, clearing, unallocated or rounding accounts.
 
+**Open items** (always run; every one stays in the review)
+- Overdue bills awaiting payment - one per supplier, from the unpaid bills list: Low, or Medium when over 90 days overdue. Bills not yet due are not raised.
+- Bills awaiting approval - one per supplier, Medium, only when the source shows a draft / submitted / awaiting approval status.
+- Unreconciled bank items - one per bank or card account: Low when all are under 30 days old, Medium from 30 days, High over 90 days.
+- Uncoded items - lines with no account, or on an uncategorised / uncoded / ask-my-accountant account: Medium. Skipped when the export has no account column.
+
 **Account type**
 - Asset-like account set up as an expense; balance-sheet account in the P&L; revenue account with a debit movement; expense account with a credit movement; Directors' loan moved into debit (possible s455).
 

@@ -61,6 +61,9 @@ Every finding in the Review Findings sheet carries one **Category**, from this l
 | Intercompany | balances and transactions with connected companies |
 | Payroll | wages, PAYE, NIC, pension, employment status |
 | HMRC | VAT, PAYE / CT payments and refunds, s455 and other tax liabilities |
+| Awaiting Bills | overdue bills awaiting payment, bills awaiting approval (open-items test) |
+| Unreconciled | bank or card items not reconciled (open-items test) |
+| Uncoded | items with no account, or on an uncategorised account (open-items test) |
 | Other | anything that fits none of the above (reconciliation, account types, journals, allocation ...) |
 
 `merge_review_findings.py` works the category out from the test and detail when you do not give one; give `"category"` yourself on any insight, account head, account type or finding where that default would be wrong (e.g. an HMRC refund posted to income is "HMRC", a pub bill on stationery that is really personal spend is "Possible Personal spend"). Never invent a new category - use Other.
