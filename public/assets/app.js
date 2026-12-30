@@ -67,18 +67,20 @@
     $('#reviewsLabel').textContent = S.R ? `Review ${ukd(S.R.createdAt)}` : 'Ledger reviews';
     const byClient = {}; S.list.forEach((m) => (byClient[m.client] = byClient[m.client] || []).push(m));
     const running = S.jobs.length ? '<h4>Claude is reviewing</h4>' + S.jobs.map((j) => `<button class="rv" data-job="${esc(j.id)}"><b>${esc(j.client || j.files.join(', '))}</b><span class="sc"><span class="spin"></span></span><small>${j.failed ? 'Failed – click for details' : 'Sent ' + esc(new Date(j.startedAt).toLocaleString('en-GB'))} · ${esc(j.files.join(', '))}</small></button>`).join('') : '';
-    $('#reviewsList').innerHTML = running + (Object.keys(byClient).length ? Object.entries(byClient).map(([c, ms]) => `<h4>${esc(c)}</h4>` + ms.map((m) =>
+    $('#reviewsList').innerHTML = running + (Object.keys(byClient).length ? Object.entries(byClient).map(([c, ms]) => `<h4 class="co"><span>${esc(c)}</span>${ms.some((m) => !m.shared) ? `<button class="codel" data-delco="${esc(c)}" aria-label="Delete all reviews of ${esc(c)}">Delete</button>` : ''}</h4>` + ms.map((m) =>
       `<button class="rv${S.R && S.R.id === m.id ? ' on' : ''}" data-id="${esc(m.id)}"><b>FY ${esc(ukd(m.fyStart))} – ${esc(ukd(m.fyEnd))}</b><span class="sc">${esc(m.score)}<small> /100</small></span><small>Reviewed ${esc(ukd(m.createdAt))} · ${esc(m.lines)} lines · ${m.mode === 'changes' ? 'changes only' : 'full year'} · ${m.claude === 'done' ? 'reviewed by Claude' : 'not reviewed'}${m.shared ? ' · shared' : ''}</small></button>`).join('')).join('')
       : (running ? '' : '<h4>No reviews yet</h4>')) + `<p class="store-note${LH.store.online() ? '' : ' bad'}">${LH.store.online() ? `Saved on the server in <b>${esc(S.cfg.user || '')}/${S.R ? esc(S.R.client) + '/' : '&lt;company&gt;/'}</b> – the same on every computer you sign in on` : 'Server storage unavailable – changes are kept in this browser and sent when it is back'}</p><div class="acts"><button class="btn small" id="impBtn">Import reviews (.json)</button><button class="btn small" id="expAllBtn">Export all (.json)</button>${S.R ? '<button class="btn small no" id="delBtn">Delete data…</button>' : ''}</div>`;
   }
   // fetch the list again when the menu opens, so reviews saved on other computers appear
   $('#reviewsBtn').addEventListener('click', async () => { if ($('#reviewsList').hidden) return; S.list = await LH.store.list(true); renderTop(); });
   let storeWarned = 0;
-  window.addEventListener('lh-store', (e) => {
+  window.addEventListener('lh-store', async (e) => {
     const d = e.detail || {};
+    if (d.type === 'deleted') { S.list = await LH.store.list(); if (S.R && S.R.id === d.id) { S.R = null; goOverview(); toast('This review was deleted on another computer'); } else renderTop(); return; }
     if ((d.type === 'save-failed' || d.type === 'offline') && Date.now() - storeWarned > 60000) { storeWarned = Date.now(); toast('Could not reach server storage – your changes are kept in this browser and will be sent again (' + (d.error || '') + ')', 7000); }
   });
   $('#reviewsList').addEventListener('click', async (e) => {
+    const dc = e.target.closest('[data-delco]'); if (dc) { $('#reviewsList').hidden = true; askDeleteCompany(dc.dataset.delco); return; }
     const b = e.target.closest('.rv'); if (b && b.dataset.job) { $('#reviewsList').hidden = true; watchJob(b.dataset.job); return; }
     if (b) { await openReview(b.dataset.id); $('#reviewsList').hidden = true; return; }
     if (e.target.id === 'impBtn') pickFile('.json', async (f) => { const n = await LH.store.importJson(await f.text()); S.list = await LH.store.list(); renderTop(); toast(`${n} review(s) imported`); });
@@ -475,6 +477,24 @@
   $('#demoBtn').addEventListener('click', async () => {
     const res = await fetch('demo/Demo-Trading-Ltd-GL.xlsx'); const blob = await res.blob();
     openUpload(); await chooseFiles([new File([blob], 'Demo-Trading-Ltd-GL.xlsx')], 'all'); $('#upClient').value = 'Demo Trading Ltd (demo data)'; $('#upClient').dataset.auto = '0';
+  });
+
+  /* ---------------- delete a company: every review of it, with its data ---------------- */
+  function askDeleteCompany(client) {
+    const ms = S.list.filter((m) => m.client === client && !m.shared); if (!ms.length) return;
+    $('#coName').textContent = client; $('#coGo').dataset.client = client; $('#coGo').disabled = false; $('#coGo').textContent = ms.length === 1 ? 'Delete the review' : `Delete ${ms.length} reviews`;
+    $('#coList').innerHTML = ms.map((m) => `<li><span>FY ${esc(ukd(m.fyStart))} – ${esc(ukd(m.fyEnd))}</span><small>Reviewed ${esc(ukd(m.createdAt))} · ${(+m.lines || 0).toLocaleString('en-GB')} lines</small></li>`).join('');
+    $('#coModal').hidden = false; $('#coCancel').focus();
+  }
+  $('#coGo').addEventListener('click', async () => {
+    const b = $('#coGo'), client = b.dataset.client; b.disabled = true; b.textContent = 'Deleting…';
+    try {
+      if (S.R && S.R.client === client) LH.sheetFlush();
+      const n = await LH.store.removeCompany(client);
+      S.jobs = S.jobs.filter((j) => !(j.failed && j.client === client)); saveJobs(); S.list = await LH.store.list();
+      if (S.R && S.R.client === client) { S.R = null; goOverview(); } else renderTop();
+      $('#coModal').hidden = true; toast(`${client} deleted (${n} review${n === 1 ? '' : 's'})`);
+    } catch (err) { $('#coModal').hidden = true; toast(`Nothing was deleted: ${err.message}`, 8000); }
   });
 
   /* ---------------- delete data for a period (or the whole review) ---------------- */

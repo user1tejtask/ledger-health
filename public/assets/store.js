@@ -33,13 +33,17 @@
       server = new Map((await r.json()).map((e) => [e.id, e])); online = true;
     } catch (e) { console.warn('server reviews unavailable', e); online = false; if (!server) server = new Map(); say({ type: 'offline', error: e.message }); }
   }
+  const restore = new Set();   // imported on purpose: may bring back a deleted review
   async function upload(id) {
     const review = queue.get(id); if (!review) return; queue.delete(id);
     try {
-      const r = await fetch('/api/reviews', { method: 'POST', headers: { 'Content-Type': 'application/gzip', 'X-Review-Meta': encodeURIComponent(JSON.stringify(LH.store.meta(review))) }, body: await gzip(JSON.stringify(review)) });
+      const r = await fetch('/api/reviews', { method: 'POST', headers: { 'Content-Type': 'application/gzip', 'X-Review-Meta': encodeURIComponent(JSON.stringify(LH.store.meta(review))), ...(restore.has(id) ? { 'X-Review-Restore': '1' } : {}) }, body: await gzip(JSON.stringify(review)) });
       const j = await r.json().catch(() => ({}));
+      if (r.status === 410 && j.deleted) { // deleted on another computer: this copy goes too
+        queue.delete(id); clearTimeout(timers[id]); await tx('readwrite', (s) => s.delete(id)); if (server) server.delete(id); say({ type: 'deleted', id }); return;
+      }
       if (!r.ok) throw new Error(j.error || r.statusText || 'error ' + r.status);
-      if (server) server.set(id, j.entry); online = true; say({ type: 'saved', path: j.path });
+      restore.delete(id); if (server) server.set(id, j.entry); online = true; say({ type: 'saved', path: j.path });
     } catch (e) {
       console.warn('server save failed', e); online = false;
       if (!queue.has(id)) queue.set(id, review);            // keep it for the next try
@@ -84,6 +88,15 @@
       try { const r = await fetch('/api/reviews?id=' + encodeURIComponent(id), { method: 'DELETE' }); if (!r.ok) throw new Error(((await r.json().catch(() => ({}))).error) || r.statusText || 'error ' + r.status); }
       catch (e) { say({ type: 'save-failed', error: 'The review was removed here but not on the server: ' + e.message }); }
     },
+    // every review of a company: the server first, so nothing disappears here if that fails
+    async removeCompany(client) {
+      const own = (await LH.store.list()).filter((m) => m.client === client && !m.shared).map((m) => m.id);
+      own.forEach((id) => { clearTimeout(timers[id]); });
+      const r = await fetch(`/api/reviews?company=${encodeURIComponent(client)}&ids=${own.map(encodeURIComponent).join(',')}`, { method: 'DELETE' });
+      if (!r.ok) { own.forEach((id) => { if (queue.has(id)) schedule(queue.get(id)); }); throw new Error(((await r.json().catch(() => ({}))).error) || r.statusText || 'error ' + r.status); }
+      for (const id of own) { queue.delete(id); clearTimeout(timers[id]); await tx('readwrite', (s) => s.delete(id)); if (server) server.delete(id); }
+      return own.length;
+    },
     async list(refresh) {
       if (!server || refresh) await loadServer();
       const local = (await tx('readonly', (s) => s.getAll())) || [];
@@ -113,7 +126,7 @@
     },
     async importJson(text) {
       const data = JSON.parse(text); const list = Array.isArray(data) ? data : data.reviews ? data.reviews : [data];
-      let n = 0; for (const r of list) if (r && r.id && r.gl) { await LH.store.save(r); n++; }
+      let n = 0; for (const r of list) if (r && r.id && r.gl) { restore.add(r.id); await LH.store.save(r); n++; }
       return n;
     },
     async exportAll() {

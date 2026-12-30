@@ -325,3 +325,8 @@ html.boot-ov #waiting,html.boot-co #waiting{display:none!important}
 .slot .filelist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .slot .filelist select{font-size:12px;padding:2px 4px;min-width:0;width:100%}
 @media(max-width:640px){.slots{grid-template-columns:1fr}}
+
+/* delete a company in the reviews list */
+.dropdown h4.co{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.codel{border:0;background:none;color:#b3261c;font-size:12px;font-weight:600;padding:4px 8px;border-radius:6px;cursor:pointer}
+.codel:hover,.codel:focus-visible{background:#fdecea}

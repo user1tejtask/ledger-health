@@ -3,7 +3,7 @@
 //   store "review-uploads": <user>/<id>/<n>     -> the uploaded file n, exactly as exported (deleted once the review is in)
 //   store "claude-results": <user>/<id>         -> {receivedAt, gz: base64 of the gzipped ledger_review.json}
 import { getStore } from './store.mjs';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 
 const jobs = () => getStore({ name: 'review-jobs', consistency: 'strong' });
 const uploads = () => getStore({ name: 'review-uploads', consistency: 'strong' });
@@ -21,6 +21,22 @@ export const loadUpload = (user, id, n) => uploads().get(`${user}/${id}/${n}`, {
 export async function removeUploads(user, id, count) { for (let n = 0; n < count; n++) await uploads().delete(`${user}/${id}/${n}`).catch(() => {}); }
 export const saveResult = (user, id, text) => results().setJSON(`${user}/${id}`, { receivedAt: new Date().toISOString(), gz: gzipSync(Buffer.from(text, 'utf8'), { level: 9 }).toString('base64') });
 export const loadResult = (user, id) => results().get(`${user}/${id}`, { type: 'json' });
+
+// Everything kept about past runs of a company: status, Claude's raw result and any uploaded file still there.
+const running = (j) => (j.status === 'sent' || j.status === 'running') && Date.now() - Date.parse(j.updatedAt || j.createdAt || 0) < 60 * 60e3;
+export async function companyRuns(user, client, ids = []) {
+  const { blobs } = await jobs().list({ prefix: `${user}/` }); const out = [];
+  await Promise.all(blobs.map(async ({ key }) => {
+    const id = key.split('/').pop(); const j = await loadJob(user, id); if (!j || j.kind === 'clients') return;
+    let name = j.client || '';
+    if (!name && !ids.includes(id) && j.status === 'done') { try { name = JSON.parse(gunzipSync(Buffer.from((await loadResult(user, id)).gz, 'base64')).toString('utf8')).client || ''; } catch { /* no result kept */ } }
+    if (ids.includes(id) || (client && name === client)) out.push({ id, files: (j.files || []).length, running: running(j) });
+  }));
+  return out;
+}
+export async function removeRuns(user, runs) {
+  for (const r of runs) { await removeUploads(user, r.id, r.files); await results().delete(`${user}/${r.id}`); await jobs().delete(`${user}/${r.id}`); }
+}
 
 // Each login's list of Xero clients (organisations), kept in the login's own folder of the "reviews" store:
 //   smartcloud/companies.json   cigma/companies.json   -> {login, updatedAt, organisations: [{id, name, fyStart, fyEnd}]}

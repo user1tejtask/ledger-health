@@ -1,4 +1,4 @@
-# Ledger Health – v1.10 (Claude reviews every upload, or a client straight from Xero)
+# Ledger Health – v1.11 (Claude reviews every upload, or a client straight from Xero)
 
 A website for Smart Cloud Accountants' monthly ledger reviews. Upload a client's general ledger **in any layout**
 (Xero, QuickBooks, Sage, FreeAgent, the TejTeams template or a home-made spreadsheet) and Claude does the whole review:
@@ -268,6 +268,14 @@ sheet to check against. It runs the same tests and review, and the result looks 
   line detail, and accounts with a large gap get a *Posted outside invoices and bills* finding;
 - if the firm's own Xero app or Xero's MCP server is also attached to the task, the skill uses its read-only tools for the
   missing lines, and fewer (or no) totals are needed. For every line today, upload the *Account Transactions* export.
+
+## Deleting a company (v1.11)
+
+**Ledger reviews** → **Delete** beside a company name removes every review of it: ledger lines, findings, statuses, notes and
+Claude's raw results, on the server and in every browser. It asks first and cannot be undone; use *Export all (.json)* to keep a
+copy. It is refused while Claude is reviewing that company. Deleted review ids (only the ids) are kept in
+`<login>/deleted.json`, so an old copy in another browser is not uploaded again; importing the .json file brings a review back.
+The Xero client list is not changed.
 
 ## Scoring
 

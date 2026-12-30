@@ -185,6 +185,18 @@ document.documentElement.classList.add(/^#r=[\w-]+$/.test(location.hash) ? 'boot
   </div>
 </div>
 
+<div class="modal" id="coModal" hidden role="dialog" aria-modal="true" aria-labelledby="coTitle">
+  <div class="box">
+    <header><h3 id="coTitle">Delete company reviews</h3><button class="x" data-close aria-label="Close">×</button></header>
+    <div>
+      <p>This deletes every review of <b id="coName"></b>:</p>
+      <ul class="filelist" id="coList"></ul>
+      <p>The ledger lines, findings, Fixed / Declined / Parked statuses, notes and Agent results go too, for everyone who uses this login. <b>This cannot be undone.</b> To keep a copy, cancel and use “Export all (.json)” first.</p>
+    </div>
+    <footer><button class="btn ghost" data-close id="coCancel">Cancel</button><button class="btn no" id="coGo">Delete</button></footer>
+  </div>
+</div>
+
 <div class="modal" id="delModal" hidden role="dialog" aria-modal="true" aria-labelledby="delTitle">
   <div class="box">
     <header><h3 id="delTitle">Delete data</h3><button class="x" data-close aria-label="Close">×</button></header>
