@@ -99,8 +99,8 @@
     $('#openN').textContent = sc.open; $('#sevHigh').textContent = sc.sev.High; $('#sevMed').textContent = sc.sev.Medium; $('#sevLow').textContent = sc.sev.Low;
     $('#linesN').textContent = has ? S.R.gl.filter((g) => inPeriod(g.date)).length.toLocaleString('en-GB') : '0';
     const c = has ? S.R.claude || {} : {};
-    $('#claudeText').textContent = !has ? 'Claude review: upload a ledger to start' : c.status === 'done' ? `Reviewed by Claude ${ukd(c.reviewedAt)}${c.seconds ? ` in ${Math.max(1, Math.round(c.seconds / 60))} min` : ''}${S.R.continued ? ' · ' + addedText(S.R) : ''}${(c.warnings || []).length ? ' · ⚠ ' + c.warnings[0] : ''}` : 'Not reviewed by Claude';
-    $('#claudeText').title = [c.headline, ...(c.keyPoints || [])].filter(Boolean).join('\n');
+    // once reviewed, the date, run time and warnings are not shown here; the warnings are in the Excel download
+    $('#claudeText').hidden = has && c.status === 'done'; $('#claudeText').textContent = has ? 'Not reviewed by Claude' : 'Claude review: upload a ledger to start';
     $('#claudeBtn').disabled = !has || !S.cfg.claudeEnabled; $('#claudeBtn').textContent = S.R && S.R.edited ? 'Send edited ledger to Claude' : 'Send to Claude again';
   }
   function renderTiles() {
