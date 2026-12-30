@@ -21,6 +21,7 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import open_items  # noqa: E402
+import xero_totals  # noqa: E402
 
 FLAG_COLS = ["Multiple Account Heads", "Multiple VAT Rates", "Low Cost Asset", "Capital Item Review", "Duplicate Invoice", "Duplicate Bills"]
 
@@ -61,6 +62,8 @@ def main(src, cfg_path, out_path, earlier_path=None):
             g[k] = "" if g[k] is None else str(g[k]).strip()
         gl.append(g)
     by_sr = {g["sr"]: g for g in gl}
+    every = gl
+    gl = [g for g in every if g["source"] != xero_totals.SUMMARY]  # monthly totals are not transactions: no test looks at them
 
     expense = lambda g: g["accts_group"] == "Expense"
     scope = lambda g: expense(g) and g["contact"]
@@ -197,18 +200,25 @@ def main(src, cfg_path, out_path, earlier_path=None):
         add(o["test"], o["severity"], o["srs"], o["detail"], o["action"], o["contact"], o["account"], o["amount"], o["date"], o["category"])
         findings[-1].update({"area": o["area"], "verdict": o["verdict"]})
 
+    raised = {(xero_totals.norm(e.get("test")), xero_totals.norm(e.get("account"))) for e in earlier}
+    for o in (data.get("coverage") or {}).get("findings") or []:
+        if (xero_totals.norm(xero_totals.TEST), xero_totals.norm(o["account"])) in raised:
+            continue
+        add(xero_totals.TEST, o["severity"], o["srs"], o["detail"], "Review the account transactions in Xero, or upload the Account Transactions export for a complete review.", "", o["account"], o["amount"], "", "Other")
+        findings[-1].update({"area": o["area"], "verdict": "Confirm"})
+
     for f in findings:
         if not f["area"]:
             f["area"] = SALES if f["test"] == "Duplicate Invoice" else PURCH if f["test"] == "Duplicate Bills" else CODING
 
     flags_rows = []
-    for row, g in zip(data.get("gl", []), gl):
+    for row, g in zip(data.get("gl", []), every):
         flags_rows.append((list(row) + [""] * 15)[:15] + ["Yes" if g["sr"] in t[c] else "" for c in FLAG_COLS])
     out = dict(data)
     out.update({"gl": flags_rows, "ar": ar, "ap": ap, "findings": findings,
                 "standard_flags": {c: len(t[c]) for c in FLAG_COLS}, "fixed_asset_accounts": sorted(fa)})
     json.dump(out, open(out_path, "w", encoding="utf-8"), ensure_ascii=False)
-    print(json.dumps({"gl_lines": len(gl), "open_items": dict(Counter(f["test"] for f in findings if open_items.kind(f["test"]))), "open_items_as_of": as_of, "standard_flags": out["standard_flags"], "findings": len(findings),
+    print(json.dumps({"gl_lines": len(gl), "monthly_totals": len(every) - len(gl), "open_items": dict(Counter(f["test"] for f in findings if open_items.kind(f["test"]))), "open_items_as_of": as_of, "standard_flags": out["standard_flags"], "findings": len(findings),
                       "by_severity": dict(Counter(f["severity"] for f in findings)), "ar_matched": sum(1 for r in ar if "Yes" in r[-2:]),
                       "ap_matched": sum(1 for r in ap if "Yes" in r[-2:]), "fixed_asset_accounts": sorted(fa)}, indent=1))
 

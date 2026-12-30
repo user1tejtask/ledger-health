@@ -1,4 +1,4 @@
-# Ledger Health – v1.9 (Claude reviews every upload, or a client straight from Xero)
+# Ledger Health – v1.10 (Claude reviews every upload, or a client straight from Xero)
 
 A website for Smart Cloud Accountants' monthly ledger reviews. Upload a client's general ledger **in any layout**
 (Xero, QuickBooks, Sage, FreeAgent, the TejTeams template or a home-made spreadsheet) and Claude does the whole review:
@@ -261,9 +261,13 @@ sheet to check against. It runs the same tests and review, and the result looks 
   Excel download has a *Xero link* column;
 - links open the record in the organisation that is open in Xero at the time, so switch to the client in Xero first
   (the panel reminds you);
-- the connector cannot read **manual journals, reconciled bank transactions or payments**, so the review covers
-  invoices, bills and unreconciled bank lines. Any P&L account whose Xero total is not explained by those lines gets a
-  *Posted outside invoices and bills* finding, so the reviewer knows to look at it in Xero (or upload the full GL).
+- **the ledger agrees to Xero (v1.10).** The standard connector gives no lines for manual journals, reconciled bank
+  transactions, payments, transfers or credit notes. Whatever is missing from an account is added as one line a month,
+  with the Source *Xero total (no line detail)*, from Xero's own P&L and balance sheet. These are totals, not
+  transactions: the coding, VAT and duplicate tests skip them. The review says what percentage of income and costs has
+  line detail, and accounts with a large gap get a *Posted outside invoices and bills* finding;
+- if the firm's own Xero app or Xero's MCP server is also attached to the task, the skill uses its read-only tools for the
+  missing lines, and fewer (or no) totals are needed. For every line today, upload the *Account Transactions* export.
 
 ## Scoring
 

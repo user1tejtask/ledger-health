@@ -12,8 +12,9 @@
   request: *Xero client list* (the task lists the connected organisations and their financial years and posts them to
   `/api/xero-clients`) and *Xero review* (`source: xero` – the task pulls the client's invoices, bills, unreconciled
   bank lines and aged AR/AP with the connector, following `reference/xero-mode.md` in the skill). The saved prompt below
-  allows exactly these (read-only Xero, the site's own paths) – replace the old prompt with it. The connector cannot read manual journals or
-  reconciled bank transactions; the skill flags accounts posted that way for checking in Xero.
+  allows exactly these (read-only Xero, the site's own paths) – replace the old prompt with it. The standard connector has no lines for manual
+  journals, reconciled bank transactions, payments, transfers or credit notes; the skill adds those as monthly account totals from
+  Xero's own reports (v1.10), or as real lines if a fuller Xero connector is attached too. **v1.10 needs the prompt below.**
 - **Network:** the task's cloud environment must be able to reach the site: **Network access → Limited**, tick
   **Allow package managers**, and add the site under **Allowed domains** (e.g. `ledger-health-sc.netlify.app` and
   `*.ledger-health-sc.netlify.app`). The Netlify site must be **Public** (your own login still protects the dashboard).
@@ -37,8 +38,9 @@ B) Xero client list request – the message begins "Ledger Health Xero client li
 - Post the list only to the website's /api/xero-clients path, with the token given in the message.
 
 C) Ledger Health Xero review – the message begins "Ledger Health review request (format 2 - Xero)", has the line "source: xero" and names one organisation by "organisation_id:". Follow its steps exactly and do the whole review without asking questions: download the Ledger Health review skill from the website with the token given, follow SKILL.md and reference/xero-mode.md (they are the authority on pulling the data, building the ledger, the tests, the findings and the Xero links), report progress, and send ledger_review.json back. For this kind only:
-- Use the Xero connector, and only its read-only tools (the get_... tools: organisation info and financial year, chart of accounts, invoices, bills, bank account transactions, aged receivables and payables, profit and loss, financial position, contacts, tracking categories, repeating bills). Never create, change, approve, void, email or delete anything in Xero. Use no other connector.
-- Read only the organisation whose organisation_id is in the message – never any other organisation, even if more are connected.
+- Get the fullest ledger the attached Xero tools allow. Use every attached Xero connector (the standard Xero connector and, if attached, the firm's own Xero app or Xero's MCP server), but only tools that read (get_... or list_...): organisation info and financial year, chart of accounts, invoices, bills, credit notes, payments, batch payments, overpayments, prepayments, bank transactions, bank transfers, manual journals, journals, aged receivables and payables, profit and loss, financial position / balance sheet, trial balance, contacts, tracking categories, repeating bills. Never create, change, approve, void, email or delete anything in Xero. Use no connector that is not Xero.
+- Do not stop at invoices, bills and unreconciled bank lines. For anything without line detail, pull the profit and loss and the balance sheet month by month and add Xero's totals with the skill's scripts/xero_totals.py, so the ledger agrees to Xero. Never invent, estimate or retype a transaction to fill a gap, and always say what had no line detail.
+- Read only the organisation whose organisation_id is in the message – never any other organisation, even if more are connected. If a second Xero connector is attached, check it is on that same organisation before using it; if it is not, or you cannot tell, do not use it.
 - The client's Xero data goes only into ledger_review.json, sent to the website's /api/review-callback path. Contact only the website's /api/review-input, /api/review-progress and /api/review-callback paths.
 - If no Xero tools are available, or the organisation is not connected, send the error to /api/review-callback as the message describes, and stop.
 

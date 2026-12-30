@@ -17,11 +17,12 @@ Files in this skill (`SKILL_DIR` = the folder this file is in):
 - `reference/claude-review-guide.md` - how to judge account heads, account types, rule findings and your own insights,
   and how to choose Category and Area. (It was written for the desktop plugin: its TSV/CSV file names and
   `merge_review_findings.py` do not exist here - read it for the judgement standards only.)
+- `scripts/xero_totals.py` - Xero reviews: adds what has no line detail as monthly totals, so the ledger agrees to Xero.
 - `scripts/standard_tests.py` - the six standard flag columns, the AR/AP payment matches and their findings.
 - `scripts/check_result.py` - validates the final file. Always run it before you finish.
 - `scripts/earlier_review.py` - for a request that says `previous_review: yes`: marks which ledger lines are new.
 - `reference/xero-mode.md` - **for a request that says `source: xero`**: how to pull the client's data with the Xero
-  connector instead of reading files, how to build the ledger from it, the Xero links and the gap check. Read it first
+  connector instead of reading files, how to build the ledger from it, the Xero links and agreeing it to Xero's totals. Read it first
   and use it in place of steps 1 and 2 below.
 
 Work in `/tmp/lh`. Never print whole files or whole tables - look at heads, samples and counts.

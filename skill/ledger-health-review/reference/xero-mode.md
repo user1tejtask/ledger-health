@@ -20,13 +20,40 @@ Every tool takes `organisation_id` = the id in the request. Never run tools for 
 | `get_bills` with `include_line_items: true`, same dates | every purchase bill line |
 | `get_bank_account_transactions` with the period dates | **unreconciled** bank and card lines only |
 | `get_aged_receivables` / `get_aged_payables` with `as_of_date` = period end | the ar / ap sheets |
-| `get_profit_and_loss` for the period, `get_financial_position` at the period end | the totals the ledger lines are checked against |
+| `get_profit_and_loss` for the period, `get_financial_position` at the period end | by month: Xero's own totals, which the ledger must agree to |
 | `get_repeating_bills`, `get_contacts` | only when a finding needs them |
 
-**Not available through the connector:** manual journals, reconciled Spend / Receive Money, payments, bank
-transfers, credit notes, and anything before the financial year three years ago. So the gl you build is the
-**invoice, bill and unreconciled-bank ledger**, not the complete general ledger. Say exactly that in
-`source.layout` ("Xero connector: sales invoices, bills and unreconciled bank lines") and in `source.warnings`.
+**The standard connector has no lines for:** manual journals, reconciled Spend / Receive Money, payments, bank transfers,
+credit notes, overpayments and prepayments, or anything before the financial year three years ago. Do two things about it,
+in this order - never just accept the gap:
+
+1. **Look for fuller tools first.** Look at every Xero tool attached to this run, by what it does, not only the names in
+   the table above. The firm may have connected its own Xero app or Xero's MCP server (`list-...` style names). Where a
+   read-only tool gives one of these, use it for the whole period:
+
+   | A tool that lists | gl `source` | Side and account |
+   |---|---|---|
+   | manual journals | `Manual Journal` | one row per journal line, its own account, debit / credit as posted |
+   | bank transactions, all statuses | `Spend Money` / `Receive Money` | one row per line, its own account; use these **instead of** the unreconciled list, and take `open_items.unreconciled` from their reconciled mark |
+   | payments, batch payments | `Receivable Payment` / `Payable Payment` | credit Accounts Receivable / debit Accounts Payable, invoice number as reference |
+   | credit notes | `Receivable Credit Note` / `Payable Credit Note` | one row per line, the reverse side of an invoice / bill line |
+   | overpayments, prepayments | `Receivable Overpayment`, `Payable Prepayment` ... | their line's account |
+   | bank transfers | `Bank Transfer` | two rows, one on each bank account |
+   | the full journals or an account transactions report | the source it shows | use it as the whole gl **instead of** building it from documents |
+   | a trial balance | not a gl row | compare the finished gl with it and give any difference in `source.warnings` |
+
+   Before using such a tool, check that it is connected to the organisation in the request (its organisation tool shows the
+   same id, or exactly the same name). If it is another organisation, or you cannot tell, do not use it. Use only tools
+   that read. Take each kind of entry from one tool only, and drop repeats by Xero id, so nothing is counted twice.
+   Leave out voided, deleted and draft entries.
+2. **Bring in Xero's own totals for the rest** - always, see "Make the ledger agree to Xero" below.
+
+Also use everything the standard tools do return: if an invoice or bill comes with payments or credits (date and amount),
+add them as payment / credit note rows as in the table; `get_aged_receivables` also gives unused credit notes and
+overpayments - put them in `ar` as negative rows. Do not work out a payment date or amount that is not shown.
+
+In `source.layout` say which kinds of entry you had lines for, e.g. "Xero connector: sales invoices, bills and
+unreconciled bank lines, plus monthly account totals". List what had no lines in one `source.warnings` entry.
 
 Page every list tool to the end (`page` + 1 while full pages come back; `next_cursor` until null) and keep the same
 filters while paging. Large clients have thousands of lines: as each page arrives, append only the fields you need to
@@ -35,8 +62,8 @@ print them back.
 
 If the request has a `review_period`, use those dates instead of the financial year for every date filter above, and its
 end date for the aged reports and the financial position. For a request with `previous_review: yes`, build the ledger in
-the same way, then follow "When there is an earlier review" in SKILL.md; coverage-gap findings (accounts to check in
-Xero) already on the earlier list are not raised again.
+the same way, then follow "When there is an earlier review" in SKILL.md; coverage-gap findings already on the earlier list are
+not raised again (the script sees to it).
 
 ## Open items - bills awaiting payment, unreconciled and uncoded (always do this)
 
@@ -78,8 +105,31 @@ amount − VAT). Draft and voided documents are left out; say how many in warnin
 reference, amount due); **ap** rows from `get_aged_payables` the same way (contact, invoice date, due date, reference,
 amount due). **accounts** from the chart.
 
-Debits will not equal credits (only one side of each document is in the ledger) - that is expected: set
-`source.balanced` to false and explain it in one warning instead of trying to balance it.
+## Make the ledger agree to Xero (always do this, before the tests)
+
+The profit and loss and the balance sheet include **everything** posted in Xero, so they show what the lines miss.
+
+1. Call `get_profit_and_loss` for each month of the period (accrual). One call can give two months: use the
+   comparison dates for the earlier month.
+2. Call `get_financial_position` for the day before the period and for each month end (`comparison_date` gives a second
+   date per call). For a period still running, stop at today.
+3. Write every account of both reports to `/tmp/lh/totals.json` in the format at the top of `scripts/xero_totals.py`:
+   amounts as the report shows them, account names as in the chart, no subtotals. Convert the responses with a script -
+   do not retype figures. If the balance sheet comes back without individual accounts, leave `bs` out.
+4. Run it after `structured.json` is built and **before** `earlier_review.py` and `standard_tests.py`:
+   ```bash
+   python3 SKILL_DIR/scripts/xero_totals.py /tmp/lh/structured.json /tmp/lh/totals.json
+   ```
+   `FIX totals.json` means a figure was missed or has the wrong sign: correct it from the report, never by plugging a
+   number. `CHECK:` lines are usually a differently spelt account.
+
+It adds one line per account and month for whatever has no line detail (`source` "Xero total (no line detail)", dated the
+month end, no contact), sets `source.balanced`, writes the coverage warning, and prepares the "Posted outside invoices and
+bills" findings, which `standard_tests.py` puts in the result. Keep those lines, that warning and those findings.
+They are **totals, not transactions**: never describe them as journals or payments, never raise a coding, VAT or duplicate
+point on them, and give them no `xero.lines` id. You may use them for sense checks (e.g. wages missing in one month, no
+depreciation all year) - word such a point as something to check in Xero. Put the coverage percentage in
+`summary.key_points`.
 
 ## Xero links (for the "Open in Xero" links in the website)
 
@@ -96,19 +146,4 @@ Keep the Xero ID of the document behind every gl row and add to `ledger_review.j
 - On a finding about particular documents you may also add `"xero": [["bill", "<id>"], ...]` (at most 10).
   The website builds the links itself from these ids.
 
-## Gap check against Xero's own totals (do this - it is what makes a connector review safe)
-
-Sum the structured gl by account for the period and compare with `get_profit_and_loss` (and, for balance sheet
-accounts you have lines for, `get_financial_position`). For every P&L account where Xero's total differs from the lines
-you have by more than £250 and 10%, add one finding:
-- `test`: "Posted outside invoices and bills", `severity`: Low (Medium if over £5,000 or over 25% of the account),
-  `category`: Other, `area`: "6. P&L sense check" (balance-sheet accounts: "5. Balance sheet integrity"),
-  `source`: "claude", `verdict`: "Claude", `account`: the account, `amount`: the difference,
-  `detail`: "Xero shows £X on <account> for the period; invoices, bills and unreconciled bank lines explain £Y.
-  The £Z difference was posted by manual journal, reconciled bank transactions or payroll and could not be reviewed
-  line by line through the connector.", `action`: "Review the account transactions in Xero, or upload the full
-  General Ledger export for a complete review."
-
-Wages, depreciation, director's loan and year-end adjustment accounts almost always show up here - that is expected,
-but the reviewer needs to see them. Then continue with SKILL.md step 3 (standard tests) and step 4 (deeper review) on
-the structured ledger as usual.
+Then continue with SKILL.md step 3 (standard tests) and step 4 (deeper review) on the structured ledger as usual.

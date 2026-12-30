@@ -75,6 +75,10 @@
   /* earlier + run -> the run's review, continued. `earlier` is not changed. */
   LH.continueReview = function (earlier, run) {
     const old = clone(earlier); const when = run.createdAt;
+    /* monthly totals of a Xero review stand in for lines Xero did not give: never on top of an uploaded ledger, which has those
+       lines, and an old total goes as soon as the new run covers its month */
+    const isTotal = (g) => /^xero total/i.test(g.source || ''); if (run.xero && !old.xero) run = { ...run, gl: run.gl.filter((g) => !isTotal(g)), findings: run.findings.filter((f) => norm(f.test) !== 'posted outside invoices and bills') };
+    const runMonths = new Set(run.gl.map((g) => String(g.date || '').slice(0, 7)));
     const { hit, used } = LH.matchLines(old.gl, run.gl);
     let sr = old.gl.reduce((m, g) => Math.max(m, g.sr), 0);
     const map = new Map(), fresh = new Set(), changed = new Set(); const flags = {}, lines = {};
@@ -96,7 +100,7 @@
     gl.forEach((g) => { delete goneSrs[g.sr]; });
     old.gl.forEach((o) => {
       if (used.has(o)) return;
-      if (complete && o.date && (seen[mon(o)] || 0) * 2 >= all[mon(o)]) { removed++; if (!linked.has(o.sr)) return; goneSrs[o.sr] = goneSrs[o.sr] || when; } else kept++;
+      if ((isTotal(o) && runMonths.has(mon(o))) || (complete && o.date && (seen[mon(o)] || 0) * 2 >= all[mon(o)])) { removed++; if (!linked.has(o.sr)) return; goneSrs[o.sr] = goneSrs[o.sr] || when; } else kept++;
       delete o.ed; gl.push(o); if ((old.flags || {})[o.sr]) flags[o.sr] = old.flags[o.sr]; if (oldLines[o.sr]) lines[o.sr] = oldLines[o.sr];
     });
     gl.sort((a, b) => a.sr - b.sr); gl.forEach((g) => { if (LH.fingerprint) g.fp = LH.fingerprint(g); });

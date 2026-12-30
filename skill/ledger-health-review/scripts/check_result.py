@@ -36,6 +36,10 @@ def main(path, cfg_path):
             bad = [k for k, v in lines.items() if k not in gl_srs or not isinstance(v, list) or len(v) != 2 or v[0] not in ("invoice", "bill", "bank") or not uuid.match(str(v[1]))]
             if bad:
                 errs.append(f"xero.lines: {len(bad)} entries are not [invoice|bill|bank, UUID] for an existing gl Sr. No. (e.g. {bad[:5]})")
+            totals = {str(row[0]) for row in (r.get("gl") or []) if isinstance(row, list) and len(row) > 2 and str(row[2]).startswith("Xero total")}
+            gl_srs -= totals
+            if not totals and not any("Line detail covers" in str(w) for w in (r.get("source") or {}).get("warnings") or []):
+                warns.append("Xero review without Xero's own totals - run xero_totals.py (reference/xero-mode.md) so the ledger agrees to the Profit and Loss")
             if gl_srs and len(lines) < 0.5 * len(gl_srs):
                 warns.append(f"xero.lines covers only {len(lines)} of {len(gl_srs)} gl lines - keep the Xero id of every line")
     fy = r.get("financial_year") or {}
