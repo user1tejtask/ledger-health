@@ -88,7 +88,12 @@ document.documentElement.classList.add(/^#r=[\w-]+$/.test(location.hash) ? 'boot
       </div>
       <div class="claude-row" id="claudeRow">
         <span id="claudeText">Agent review: not run</span>
-        <button class="btn small" id="claudeBtn" disabled>Review again</button>
+        <div class="menu"><button class="btn small" id="claudeBtn" aria-haspopup="true" aria-expanded="false" disabled>Review again<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="dropdown again" id="againList" hidden>
+            <button data-again="edited" id="againEdited" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg><span><b>Edited ledger</b><small>Send the changes you made here</small></span></button>
+            <button data-again="xero"><svg class="xlogo" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#13B5EA"/><path d="M7.6 7.6l8.8 8.8M16.4 7.6l-8.8 8.8" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/></svg><span><b>Review with Xero</b><small>Get the latest data from Xero</small></span></button>
+            <button data-again="file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg><span><b>Upload files</b><small>Excel, CSV, PDF or photos</small></span></button>
+          </div></div>
       </div>
     </div>
     <div class="cats">

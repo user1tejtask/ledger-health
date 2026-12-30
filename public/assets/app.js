@@ -18,7 +18,7 @@
   }
   document.addEventListener('click', (e) => { if (!e.target.closest('.dropdown')) document.querySelectorAll('.dropdown').forEach((d) => (d.hidden = true)); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { document.querySelectorAll('.dropdown').forEach((d) => (d.hidden = true)); document.querySelectorAll('.modal').forEach((m) => (m.hidden = true)); } });
-  menu($('#reviewsBtn'), $('#reviewsList')); menu($('#userBtn'), $('#userList')); menu($('#filterBtn'), $('#filterList')); menu($('#exportBtn'), $('#exportList'));
+  menu($('#reviewsBtn'), $('#reviewsList')); menu($('#userBtn'), $('#userList')); menu($('#filterBtn'), $('#filterList')); menu($('#exportBtn'), $('#exportList')); menu($('#claudeBtn'), $('#againList'));
   document.querySelectorAll('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-close]')) m.hidden = true; }));
 
   /* ---------------- period ---------------- */
@@ -101,7 +101,7 @@
     const c = has ? S.R.claude || {} : {};
     // once reviewed, the date, run time and warnings are not shown here; the warnings are in the Excel download
     $('#claudeText').hidden = has && c.status === 'done'; $('#claudeText').textContent = has ? 'Not reviewed by Agent' : 'Agent review: upload a ledger to start';
-    $('#claudeBtn').disabled = !has || !S.cfg.claudeEnabled; $('#claudeBtn').textContent = S.R && S.R.edited ? 'Review edited ledger' : 'Review again';
+    $('#claudeBtn').disabled = !has || !S.cfg.claudeEnabled; $('#againEdited').hidden = !(S.R && S.R.edited);
   }
   function renderTiles() {
     const sc = S.R ? LH.score(periodFindings()) : null;
@@ -240,13 +240,16 @@
     toast(key === 'findings' ? (statusMoved ? 'Status updated – score updated' : 'Finding changes saved – score updated') : `Saved ${key.toUpperCase()} changes`);
   }
   function renderEditBar() {
-    $('#claudeBtn').textContent = S.R && S.R.edited ? 'Review edited ledger' : 'Review again';
+    $('#againEdited').hidden = !(S.R && S.R.edited);
     const b = $('#editBar'); const e = S.R && S.R.edited; if (!e) { b.hidden = true; return; }
     b.hidden = false; $('#editText').textContent = `Ledger data edited here (${e.count} change${e.count === 1 ? '' : 's'}, saved ${new Date(e.at).toLocaleString('en-GB')}). Findings and scores still reflect the data before the edits – send the edited ledger to Agent to review it again.`;
   }
   $('#rerunBtn').addEventListener('click', () => resend());
-  // Edited here: the edited ledger goes back. Otherwise ask for the new ledger data (Xero or a fresh export) - the saved lines are already reviewed.
-  $('#claudeBtn').addEventListener('click', () => { const R = S.R; if (!R) return; if (R.edited) resend(); else if (R.xero) openXero(R); else openUpload(R); });
+  // Review again: fresh data from Xero or from files, whichever way the company was reviewed before; or the ledger as edited here
+  $('#againList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-again]'), R = S.R; if (!b || !R) return; $('#againList').hidden = true; $('#claudeBtn').setAttribute('aria-expanded', 'false');
+    if (b.dataset.again === 'edited') resend(); else if (b.dataset.again === 'xero') openXero(R); else openUpload(R);
+  });
   async function resend() {
     if (!S.R) return; LH.sheetFlush();
     if (!S.cfg.claudeEnabled) { toast(`Agent is not set up for ${S.cfg.user || 'this login'} yet`); return; }
@@ -580,7 +583,12 @@
     $('#xWarn').hidden = true; $('#xNote').value = ''; $('#xFind').value = ''; $('#xeroModal').hidden = false;
     if (!S.cfg.claudeEnabled) { $('#xWarn').hidden = false; $('#xWarn').textContent = `Agent is not set up for ${S.cfg.user || 'this login'} yet – the site owner needs to add this login’s scheduled-task token and Fire URL in the site’s environment variables.`; }
     renderXeroClients(); await loadXeroClients();
-    if (R && R.xero && XC.orgs.some((o) => o.id === R.xero.orgId)) { $('#xClient').value = R.xero.orgId; pickXeroClient(); if (R.fyStart && R.fyEnd) { $('#xStart').value = R.fyStart; $('#xEnd').value = R.fyEnd; $('#xWarn').hidden = true; } }
+    if (R) { // the same company in Xero: by its Xero link, else by name when it was reviewed from files
+      const same = XC.orgs.filter((o) => LH.clientKey(o.name) === LH.clientKey(R.client)); const org = (R.xero && XC.orgs.find((o) => o.id === R.xero.orgId)) || (same.length === 1 ? same[0] : null);
+      $('#xClient').value = org ? org.id : ''; $('#xRun').disabled = !org;
+      if (org) { pickXeroClient(); if (R.fyStart && R.fyEnd) { $('#xStart').value = R.fyStart; $('#xEnd').value = R.fyEnd; $('#xWarn').hidden = true; } }
+      else { $('#xStart').value = ''; $('#xEnd').value = ''; if (XC.orgs.length) { $('#xWarn').hidden = false; $('#xWarn').textContent = same.length ? `More than one Xero client is called “${R.client}” – pick the right one.` : `No Xero client is called “${R.client}”. If its name is different in Xero, a review from Xero is kept as a separate company and starts from F0001. To carry on with the points here, use Upload files instead.`; } }
+    }
     refreshForm('x'); setTimeout(() => $('#xFind').focus(), 50);
   }
   // A refresh being waited for: {id, at, sessionUrl}, kept so a reload carries on waiting – but never for longer than
